@@ -28,3 +28,7 @@ export const submitQuote = (houseId: number, data: QuoteCreate) =>
   api.post<Quote>(`/houses/${houseId}/quotes`, data)
 export const myQuotes = (houseId?: number) =>
   api.get<InstallerQuote[]>(`/quotes/mine${houseId ? `?house_id=${houseId}` : ''}`)
+export const updateQuote = (quoteId: number, data: QuoteCreate) =>
+  api.put<InstallerQuote>(`/quotes/${quoteId}`, data)
+export const withdrawQuote = (quoteId: number) =>
+  api.post<InstallerQuote>(`/quotes/${quoteId}/withdraw`, {})

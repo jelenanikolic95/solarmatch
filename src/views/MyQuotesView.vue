@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { myQuotes } from '@/api/endpoints'
 import EmptyState from '@/components/EmptyState.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
+import WithdrawQuoteDialog from '@/components/WithdrawQuoteDialog.vue'
 import { US_STATES } from '@/lib/usStates'
 import type { InstallerQuote, QuoteStatus } from '@/types/api'
 
@@ -17,9 +18,21 @@ const totals = computed(() => {
   return t
 })
 
+const notice = ref<string | null>(null)
+const withdrawDialog = useTemplateRef<InstanceType<typeof WithdrawQuoteDialog>>('withdrawDialog')
+
+function onWithdrawn(updated: InstallerQuote) {
+  quotes.value = quotes.value.map((q) => (q.id === updated.id ? updated : q))
+  notice.value = 'Quote withdrawn. The homeowner no longer sees it.'
+}
+
+async function reload() {
+  quotes.value = await myQuotes()
+}
+
 onMounted(async () => {
   try {
-    quotes.value = await myQuotes()
+    await reload()
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -73,14 +86,33 @@ onMounted(async () => {
         </div>
       </dl>
 
+      <p v-if="notice" class="alert alert-info notice" role="status">{{ notice }}</p>
+
       <div class="grid">
         <QuoteCard v-for="q in quotes" :key="q.id" :quote="q">
           <RouterLink :to="{ name: 'project', params: { id: q.house.id } }" class="project-link">
             {{ US_STATES[q.house.state] ?? q.house.state }} · ZIP {{ q.house.zip_code }} →
           </RouterLink>
+          <template v-if="q.status === 'pending'" #actions>
+            <RouterLink
+              :to="{ name: 'project', params: { id: q.house.id }, query: { edit: q.id } }"
+              class="btn btn-ghost btn-sm"
+            >
+              Edit
+            </RouterLink>
+            <button
+              type="button"
+              class="btn btn-quiet-danger btn-sm"
+              @click="withdrawDialog?.open(q)"
+            >
+              Withdraw
+            </button>
+          </template>
         </QuoteCard>
       </div>
     </template>
+
+    <WithdrawQuoteDialog ref="withdrawDialog" @withdrawn="onWithdrawn" @stale="reload" />
   </main>
 </template>
 
@@ -120,6 +152,10 @@ onMounted(async () => {
 
 .summary .good {
   color: var(--leaf);
+}
+
+.notice {
+  margin: 0 0 1.25rem;
 }
 
 .project-link {

@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
-import { houseForInstaller, myQuotes, submitQuote } from '@/api/endpoints'
+import { houseForInstaller, myQuotes, submitQuote, updateQuote } from '@/api/endpoints'
 import AddressLocked from '@/components/AddressLocked.vue'
 import HouseIcon from '@/components/HouseIcon.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
+import WithdrawQuoteDialog from '@/components/WithdrawQuoteDialog.vue'
 import { HOUSE_STATUS_LABELS, ROOF_LABELS, money, relativeDate } from '@/lib/format'
 import { US_STATES } from '@/lib/usStates'
 import type { PublicHouse, Quote, QuoteCreate } from '@/types/api'
 
 const props = defineProps<{ id: number }>()
+const route = useRoute()
+const router = useRouter()
 
 const house = ref<PublicHouse | null>(null)
 const quotes = ref<Quote[]>([])
@@ -30,12 +33,73 @@ const errors = ref<Record<string, string>>({})
 const formError = ref<string | null>(null)
 const saving = ref(false)
 const lastQuoteId = ref<number | null>(null)
+const success = ref<string | null>(null)
+const listNotice = ref<string | null>(null)
+
+const editingId = ref<number | null>(null)
+const formEl = useTemplateRef<HTMLFormElement>('formEl')
+
+async function load() {
+  const [h, q] = await Promise.all([houseForInstaller(props.id), myQuotes(props.id)])
+  house.value = h
+  quotes.value = q
+}
+
+const trimZeros = (value: string) => value.replace(/\.0+$|(\.\d*?)0+$/, '$1')
+
+async function startEdit(q: Quote) {
+  editingId.value = q.id
+  errors.value = {}
+  formError.value = null
+  success.value = null
+  listNotice.value = null
+  Object.assign(form, {
+    system_size_kw: trimZeros(q.system_size_kw),
+    total_price: trimZeros(q.total_price),
+    panel_manufacturer: q.panel_manufacturer,
+    panel_count: q.panel_count,
+    warranty_years: q.warranty_years,
+    annual_production_kwh: q.annual_production_kwh,
+    message: q.message ?? '',
+  })
+  await nextTick()
+  formEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  formEl.value?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
+}
+
+function cancelEdit() {
+  editingId.value = null
+  errors.value = {}
+  formError.value = null
+  Object.assign(form, emptyForm())
+  if (route.query.edit) router.replace({ query: {} })
+}
+
+function replaceQuote(updated: Quote) {
+  quotes.value = quotes.value.map((q) => (q.id === updated.id ? updated : q))
+}
+
+const withdrawDialog = useTemplateRef<InstanceType<typeof WithdrawQuoteDialog>>('withdrawDialog')
+
+function onWithdrawn(updated: Quote) {
+  replaceQuote(updated)
+  if (editingId.value === updated.id) cancelEdit()
+  lastQuoteId.value = null
+  success.value = null
+  listNotice.value = 'Quote withdrawn. The homeowner no longer sees it.'
+}
+
+async function reloadAfterConflict() {
+  if (editingId.value !== null) cancelEdit()
+  await load()
+}
 
 onMounted(async () => {
   try {
-    const [h, q] = await Promise.all([houseForInstaller(props.id), myQuotes(props.id)])
-    house.value = h
-    quotes.value = q
+    await load()
+    const editId = Number(route.query.edit)
+    const toEdit = quotes.value.find((q) => q.id === editId && q.status === 'pending')
+    if (toEdit) await startEdit(toEdit)
   } catch (e) {
     loadError.value =
       e instanceof ApiError && e.status === 404
@@ -50,19 +114,33 @@ async function submit() {
   errors.value = {}
   formError.value = null
   lastQuoteId.value = null
+  success.value = null
+  listNotice.value = null
   saving.value = true
   try {
-    const quote = await submitQuote(props.id, form)
-    quotes.value = [quote, ...quotes.value]
-    lastQuoteId.value = quote.id
-    Object.assign(form, emptyForm())
+    if (editingId.value !== null) {
+      const quote = await updateQuote(editingId.value, form)
+      replaceQuote(quote)
+      cancelEdit()
+      lastQuoteId.value = quote.id
+      success.value = 'Changes saved. The homeowner now sees the updated quote.'
+    } else {
+      const quote = await submitQuote(props.id, form)
+      quotes.value = [quote, ...quotes.value]
+      lastQuoteId.value = quote.id
+      Object.assign(form, emptyForm())
+      success.value = "Quote sent! You'll see its status under My quotes."
+    }
   } catch (e) {
     if (e instanceof ApiError) {
       errors.value = e.fieldErrors
       formError.value = Object.keys(e.fieldErrors).length
         ? 'Please fix the highlighted fields.'
         : e.message
-      if (e.status === 409 && house.value) house.value.status = 'closed'
+      if (e.status === 409) {
+        listNotice.value = e.message
+        await reloadAfterConflict()
+      }
     } else {
       formError.value = String(e)
     }
@@ -117,14 +195,25 @@ async function submit() {
       <section>
         <form
           v-if="house.status === 'open'"
+          ref="formEl"
           class="card card-pad"
+          :class="{ editing: editingId !== null }"
           novalidate
           @submit.prevent="submit"
         >
-          <h2>Send a quote</h2>
-          <p class="muted sub">
-            Want to offer alternatives? Send another quote with a different system after this one.
-          </p>
+          <template v-if="editingId !== null">
+            <h2>Edit quote</h2>
+            <p class="muted sub">
+              You can change a quote until the homeowner decides. They'll see the new values right
+              away.
+            </p>
+          </template>
+          <template v-else>
+            <h2>Send a quote</h2>
+            <p class="muted sub">
+              Want to offer alternatives? Send another quote with a different system after this one.
+            </p>
+          </template>
 
           <div class="form-grid">
             <div class="field">
@@ -241,18 +330,25 @@ async function submit() {
           <p v-if="formError" class="alert alert-error" role="alert" style="margin-top: 1.25rem">
             {{ formError }}
           </p>
-          <p
-            v-if="lastQuoteId"
-            class="alert alert-success"
-            role="status"
-            style="margin-top: 1.25rem"
-          >
-            Quote sent! You'll see its status under My quotes.
+          <p v-if="success" class="alert alert-success" role="status" style="margin-top: 1.25rem">
+            {{ success }}
           </p>
 
           <div class="actions">
+            <button
+              v-if="editingId !== null"
+              type="button"
+              class="btn btn-ghost"
+              :disabled="saving"
+              @click="cancelEdit"
+            >
+              Cancel
+            </button>
             <button type="submit" class="btn btn-sun" :disabled="saving">
-              {{ saving ? 'Sending…' : 'Send quote' }}
+              <template v-if="editingId !== null">{{
+                saving ? 'Saving…' : 'Save changes'
+              }}</template>
+              <template v-else>{{ saving ? 'Sending…' : 'Send quote' }}</template>
             </button>
           </div>
         </form>
@@ -264,10 +360,40 @@ async function submit() {
 
         <div v-if="quotes.length" class="mine">
           <h2>Your quotes on this project</h2>
-          <QuoteCard v-for="q in quotes" :key="q.id" :quote="q" :highlight="q.id === lastQuoteId" />
+          <p v-if="listNotice" class="alert alert-info" role="status">{{ listNotice }}</p>
+          <QuoteCard
+            v-for="q in quotes"
+            :key="q.id"
+            :quote="q"
+            :highlight="q.id === lastQuoteId || q.id === editingId"
+          >
+            <template v-if="q.status === 'pending'" #actions>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                :disabled="editingId === q.id"
+                @click="startEdit(q)"
+              >
+                {{ editingId === q.id ? 'Editing…' : 'Edit' }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-quiet-danger btn-sm"
+                @click="withdrawDialog?.open(q)"
+              >
+                Withdraw
+              </button>
+            </template>
+          </QuoteCard>
         </div>
       </section>
     </div>
+
+    <WithdrawQuoteDialog
+      ref="withdrawDialog"
+      @withdrawn="onWithdrawn"
+      @stale="reloadAfterConflict"
+    />
   </main>
 </template>
 
@@ -355,7 +481,19 @@ h2 {
 .actions {
   display: flex;
   justify-content: flex-end;
+  gap: 0.75rem;
   margin-top: 1.5rem;
+}
+
+form {
+  scroll-margin-top: 96px;
+}
+
+form.editing {
+  border-color: var(--sun);
+  box-shadow:
+    0 0 0 3px rgb(255 183 3 / 25%),
+    var(--shadow);
 }
 
 .closed p {

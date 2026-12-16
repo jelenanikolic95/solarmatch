@@ -24,8 +24,8 @@ npm run dev
 | `/homes/new` | homeowner | add a house |
 | `/homes/:id?sort=price_per_watt` | homeowner | compare quotes side by side + accept one |
 | `/projects?state=CA` | installer | open projects, filtered by state |
-| `/projects/:id` | installer | project details + submit a quote |
-| `/quotes` | installer | my quotes and their status |
+| `/projects/:id?edit=12` | installer | project details + submit a quote; edit or withdraw pending ones |
+| `/quotes` | installer | my quotes and their status; edit or withdraw pending ones |
 
 **Temporary login:** pick a demo user in the header ("Demo" menu). The choice is saved in
 `localStorage`, and the API client sends it as an `X-User-Id` header. When login/register arrive,

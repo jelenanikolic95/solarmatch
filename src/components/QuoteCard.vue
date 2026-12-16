@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { QUOTE_STATUS_LABELS, count, kw, kwh, money, relativeDate } from '@/lib/format'
 import type { Quote } from '@/types/api'
 
-defineProps<{ quote: Quote; highlight?: boolean }>()
+const props = defineProps<{ quote: Quote; highlight?: boolean }>()
+
+const edited = computed(
+  () => props.quote.status === 'pending' && props.quote.updated_at !== props.quote.created_at,
+)
 </script>
 
 <template>
@@ -35,7 +40,13 @@ defineProps<{ quote: Quote; highlight?: boolean }>()
     </dl>
     <p v-if="quote.message" class="message">“{{ quote.message }}”</p>
     <slot />
-    <p class="when">Sent {{ relativeDate(quote.created_at) }}</p>
+    <footer>
+      <p class="when">
+        Sent {{ relativeDate(quote.created_at)
+        }}<template v-if="edited"> · edited {{ relativeDate(quote.updated_at) }}</template>
+      </p>
+      <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
+    </footer>
   </article>
 </template>
 
@@ -84,6 +95,19 @@ header {
   color: var(--ink-soft);
   font-style: italic;
   font-size: 0.92rem;
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .when {
