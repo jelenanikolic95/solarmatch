@@ -1,17 +1,55 @@
 # SolarMatch
 
-FastAPI project.
+FastAPI backend for SolarMatch, a marketplace where homeowners get and compare solar installation quotes.
+The frontend (Vue 3) lives in a separate repo: `solarmatch-frontend`.
 
 ## Getting started
 
 ```bash
 uv sync
 cp .env.example .env
+docker compose up -d --wait   # PostgreSQL 17 on port 5432
+uv run alembic upgrade head   # create the tables
+uv run python -m app.seed     # demo users and houses (safe to re-run)
 uv run uvicorn app.main:app --reload
 ```
 
-- API: http://127.0.0.1:8000/api/v1/health
+- API: http://127.0.0.1:8000/api/health
 - Docs: http://127.0.0.1:8000/docs
+
+## API
+
+| Method | Path | Who | What it does |
+|---|---|---|---|
+| POST | `/api/houses` | homeowner | add a house (project) |
+| GET | `/api/houses/mine` | homeowner | their houses, with quote counts |
+| GET | `/api/houses/mine/{id}` | homeowner | one of their houses |
+| GET | `/api/houses/{id}/quotes?sort=total_price\|price_per_watt\|warranty` | homeowner | compare quotes on their house (withdrawn ones excluded) |
+| POST | `/api/quotes/{id}/accept` | homeowner | accept a quote → house `closed`, other pending quotes `declined`; again → 409 |
+| GET | `/api/houses/open?state=CA` | installer | open projects, optional state filter, **no address** |
+| GET | `/api/houses/{id}` | installer | one project; address only if their quote was accepted |
+| POST | `/api/houses/{id}/quotes` | installer | submit a quote (more than one allowed); closed project → 409 |
+| GET | `/api/quotes/mine` | installer | all their quotes and their status |
+| GET | `/api/me` | everyone | the current user |
+
+Validation errors (422) look like
+`{"detail": "Some values are invalid", "errors": [{"field": "total_price", "message": "Input should be greater than 0"}]}`.
+
+### Temporary auth (until login/register exist)
+
+The user is picked with an `X-User-Id: <id>` header. This works **only when `DEBUG=true`**.
+`GET /api/dev/users` returns the demo users (from `app.seed`). It all lives in one place,
+`get_current_user` in `app/api/deps.py`, which is the only thing that changes when real login arrives.
+
+## Database (PostgreSQL)
+
+- Runs in Docker (`docker-compose.yml`): the `solarmatch` database and, for tests, `solarmatch_test`.
+- The connection is configured in `.env` (`DATABASE_URL`, `TEST_DATABASE_URL`).
+- Migrations (Alembic):
+  - after changing a model: `uv run alembic revision --autogenerate -m "description"` (review the generated file!)
+  - apply: `uv run alembic upgrade head`
+  - roll back one: `uv run alembic downgrade -1`
+- Console: `docker exec -it solarmatch-db psql -U solarmatch`
 
 ## Tests
 
@@ -27,8 +65,12 @@ app/
   core/config.py   # settings (.env)
   api/router.py    # main router
   api/routes/      # endpoints
+  api/deps.py      # current user and role checks
   schemas/         # Pydantic schemas (request/response)
-  models/          # database models
-  services/        # business logic
+  db/              # SQLAlchemy Base and session (get_db)
+  models/          # database models (User, House, Quote)
+  services/        # business logic (who sees what, closed projects…)
+  seed.py          # demo data
+migrations/        # Alembic migrations
 tests/
 ```
