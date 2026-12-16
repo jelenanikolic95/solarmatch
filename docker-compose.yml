@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: solarmatch-db
+    environment:
+      POSTGRES_USER: solarmatch
+      POSTGRES_PASSWORD: solarmatch
+      POSTGRES_DB: solarmatch
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # On first start, also creates the test database (solarmatch_test)
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U solarmatch -d solarmatch"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:
