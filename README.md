@@ -30,6 +30,8 @@ uv run uvicorn app.main:app --reload
 | GET | `/api/houses/{id}` | installer | one project; address only if their quote was accepted |
 | POST | `/api/houses/{id}/quotes` | installer | submit a quote (more than one allowed); closed project → 409 |
 | GET | `/api/quotes/mine` | installer | all their quotes and their status |
+| PUT | `/api/quotes/{id}` | installer | edit their own quote while it is pending; otherwise → 409 |
+| POST | `/api/quotes/{id}/withdraw` | installer | withdraw their own quote while it is pending; the homeowner no longer sees it |
 | GET | `/api/me` | everyone | the current user |
 
 Validation errors (422) look like

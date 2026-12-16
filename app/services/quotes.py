@@ -42,6 +42,43 @@ def list_installer_quotes(
     return list(db.scalars(query).all())
 
 
+def _lock_own_pending_quote(db: Session, quote_id: int, installer: User, action: str) -> Quote:
+    house_id = db.scalar(
+        select(Quote.house_id).where(Quote.id == quote_id, Quote.installer_id == installer.id)
+    )
+    if house_id is None:
+        raise NotFoundError("Quote not found")
+
+    db.execute(select(House.id).where(House.id == house_id).with_for_update())
+    quote = db.scalar(
+        select(Quote)
+        .where(Quote.id == quote_id)
+        .options(selectinload(Quote.house))
+        .execution_options(populate_existing=True)
+    )
+    assert quote is not None
+    if quote.status != QuoteStatus.PENDING:
+        raise ConflictError(f"Only pending quotes can be {action} (this one is {quote.status})")
+    return quote
+
+
+def update_quote(db: Session, quote_id: int, installer: User, data: QuoteCreate) -> Quote:
+    quote = _lock_own_pending_quote(db, quote_id, installer, "edited")
+    for field, value in data.model_dump().items():
+        setattr(quote, field, value)
+    db.commit()
+    db.refresh(quote)
+    return quote
+
+
+def withdraw_quote(db: Session, quote_id: int, installer: User) -> Quote:
+    quote = _lock_own_pending_quote(db, quote_id, installer, "withdrawn")
+    quote.status = QuoteStatus.WITHDRAWN
+    db.commit()
+    db.refresh(quote)
+    return quote
+
+
 def list_house_quotes(
     db: Session, house_id: int, owner: User, sort: QuoteSort = QuoteSort.TOTAL_PRICE
 ) -> list[Quote]:
