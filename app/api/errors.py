@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.services.errors import ServiceError
 
@@ -21,6 +22,8 @@ def friendly_message(err: dict) -> str:
         return "Must be a number"
     if kind in INTEGER_ERRORS:
         return "Must be a whole number"
+    if kind == "value_error" and "not a valid email address" in err["msg"]:
+        return "Enter a valid email address"
     return err["msg"].removeprefix("Value error, ")
 
 
@@ -31,6 +34,12 @@ def register_error_handlers(app: FastAPI) -> None:
         if exc.code:
             content["code"] = exc.code
         return JSONResponse(status_code=exc.status_code, content=content)
+
+    @app.exception_handler(RedisConnectionError)
+    async def redis_down(_: Request, __: RedisConnectionError) -> JSONResponse:
+        return JSONResponse(
+            status_code=503, content={"detail": "Login service is unavailable, try again shortly"}
+        )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

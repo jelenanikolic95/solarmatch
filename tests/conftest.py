@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from redis import Redis
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
@@ -37,14 +38,25 @@ def db(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(db: Session, monkeypatch: pytest.MonkeyPatch) -> Iterator["TestClient"]:
+def redis() -> Iterator[Redis]:
+    from tests.support import TEST_REDIS
+
+    TEST_REDIS.flushdb()
+    yield TEST_REDIS
+
+
+@pytest.fixture
+def client(db: Session, redis: Redis, monkeypatch: pytest.MonkeyPatch) -> Iterator["TestClient"]:
     from fastapi.testclient import TestClient
 
+    from app.core.redis import get_redis
     from app.db.session import get_db
     from app.main import app
 
-    monkeypatch.setattr(settings, "debug", True)
+    monkeypatch.setattr(settings, "cookie_secure", False)
+    monkeypatch.setattr(settings, "bcrypt_rounds", 4)
     app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_redis] = lambda: redis
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

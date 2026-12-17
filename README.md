@@ -14,7 +14,8 @@ docker compose up --build
 
 - App: http://localhost:3000 (another port: `FRONTEND_PORT=3001 docker compose up --build`)
 - API docs: http://localhost:3000/docs
-- On start the backend runs the migrations and adds the demo users and houses.
+- On start the backend runs the migrations and adds the demo users and houses
+  (every demo account logs in with the password `Solar2026!`, e.g. `hannah@example.com`).
 - After changing code, run `docker compose up --build` again. Stop with `docker compose down`
   (the data stays; `docker compose down -v` also deletes the database).
 
@@ -23,9 +24,9 @@ docker compose up --build
 ```bash
 uv sync
 cp .env.example .env
-docker compose up -d --wait db   # only PostgreSQL 17, on port 5432
+docker compose up -d --wait db redis   # PostgreSQL 17 on 5432, Redis on 6380
 uv run alembic upgrade head   # create the tables
-uv run python -m app.seed     # demo users and houses (safe to re-run)
+uv run python -m app.seed     # demo users and houses, password Solar2026! (safe to re-run)
 uv run uvicorn app.main:app --reload
 ```
 
@@ -47,18 +48,37 @@ uv run uvicorn app.main:app --reload
 | GET | `/api/quotes/mine` | installer | all their quotes and their status |
 | PUT | `/api/quotes/{id}` | installer | edit their own quote while it is pending; otherwise → 409 |
 | POST | `/api/quotes/{id}/withdraw` | installer | withdraw their own quote while it is pending; the homeowner no longer sees it |
-| GET | `/api/me` | everyone | the current user |
+| POST | `/api/auth/register` | anyone | create an account (`name`, `email`, `password`, `role`) and log in |
+| POST | `/api/auth/login` | anyone | log in; ends the user's previous session |
+| POST | `/api/auth/refresh` | anyone | swap the refresh cookie for a new token pair |
+| POST | `/api/auth/logout` | anyone | end the session and clear the cookies |
+| GET | `/api/me` | logged in | the current user |
 
 Validation errors (422) look like
 `{"detail": "Some values are invalid", "errors": [{"field": "total_price", "message": "Input should be greater than 0"}]}`.
 
-### Temporary auth (until login/register exist)
+### Login
 
-The user is picked with an `X-User-Id: <id>` header. This works **only when `DEBUG=true`**.
-`GET /api/dev/users` returns the demo users (from `app.seed`). It all lives in one place,
-`get_current_user` in `app/api/deps.py`, which is the only thing that changes when real login arrives.
+Sessions are kept in **Redis**, with opaque tokens (32 random bytes) instead of JWTs, so a
+session can be ended at once by deleting its keys. Details in `app/services/sessions.py`.
 
-## Database (PostgreSQL)
+| | Lifetime | Where |
+|---|---|---|
+| Access token | 15 minutes | cookie `sm_access` (path `/api`), sent with every API call |
+| Refresh token | 7 days, renewed on every use | cookie `sm_refresh` (path `/api/auth`), used once |
+
+- Both cookies are `httpOnly` (JavaScript can't read them) and `SameSite=Lax` (no CSRF).
+  They are `Secure` (HTTPS only) unless `COOKIE_SECURE=false`, which local development needs.
+- When the access token expires, the frontend calls `/api/auth/refresh` and repeats the request.
+  Each refresh gives a new pair and a new 7 days: using the app once a week keeps you logged in.
+- One session per user: logging in again (e.g. on another device) ends the previous session.
+- Logout deletes the session from Redis right away.
+- Passwords are stored as bcrypt hashes. A new password needs at least 7 characters, an
+  uppercase letter and a symbol.
+- A wrong email and a wrong password get the same answer, in the same time.
+- API clients may send `Authorization: Bearer <access token>` instead of the cookie.
+
+## Database (PostgreSQL) and Redis
 
 - Runs in Docker (`docker-compose.yml`): the `solarmatch` database and, for tests, `solarmatch_test`.
 - The connection is configured in `.env` (`DATABASE_URL`, `TEST_DATABASE_URL`).
@@ -67,6 +87,8 @@ The user is picked with an `X-User-Id: <id>` header. This works **only when `DEB
   - apply: `uv run alembic upgrade head`
   - roll back one: `uv run alembic downgrade -1`
 - Console: `docker exec -it solarmatch-db psql -U solarmatch`
+- Redis (sessions): `docker exec -it solarmatch-redis redis-cli` (e.g. `KEYS sm:*`).
+  Tests use Redis database 15 and empty it, so run them with Redis up.
 
 ## Tests
 

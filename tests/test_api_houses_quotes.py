@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.models import House, HouseStatus, Quote, QuoteStatus, RoofType, User, UserRole
+from tests import support
 
 HOUSE = {
     "street_address": "482 Juniper Lane",
@@ -32,8 +33,7 @@ def make_user(db: Session, email: str, role: UserRole) -> User:
     return user
 
 
-def as_user(user: User) -> dict[str, str]:
-    return {"X-User-Id": str(user.id)}
+as_user = support.as_user
 
 
 @pytest.fixture
