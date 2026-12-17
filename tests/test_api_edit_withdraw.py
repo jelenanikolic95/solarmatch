@@ -1,42 +1,20 @@
 import threading
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.models import House, Quote, User, UserRole
 from app.schemas.quote import QuoteCreate
 from app.services import quotes as quote_service
 from app.services.errors import ConflictError
-from tests.test_api_houses_quotes import QUOTE, as_user, create_house, make_user
-
-
-@pytest.fixture
-def homeowner(db):
-    return make_user(db, "home@example.com", UserRole.HOMEOWNER)
-
-
-@pytest.fixture
-def installer(db):
-    return make_user(db, "installer@example.com", UserRole.INSTALLER)
-
-
-@pytest.fixture
-def other_installer(db):
-    return make_user(db, "other-installer@example.com", UserRole.INSTALLER)
+from tests.support import QUOTE, as_user, create_house
+from tests.support import send_quote as send
 
 
 @pytest.fixture
 def house(client, homeowner):
     return create_house(client, homeowner)
-
-
-def send(client, house_id, installer, **overrides) -> dict:
-    res = client.post(
-        f"/api/houses/{house_id}/quotes", json=QUOTE | overrides, headers=as_user(installer)
-    )
-    assert res.status_code == 201, res.json()
-    return res.json()
 
 
 def edit(client, quote_id, installer, **overrides):

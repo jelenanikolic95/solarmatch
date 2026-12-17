@@ -6,13 +6,7 @@ from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
 from app.models import House, Quote, QuoteStatus, RoofType, User, UserRole
-
-
-def make_user(db: Session, email: str, role: UserRole) -> User:
-    user = User(email=email, password_hash="x", name=email, role=role)
-    db.add(user)
-    db.flush()
-    return user
+from tests.support import make_user
 
 
 def make_house(db: Session, owner: User, **overrides) -> House:
@@ -45,16 +39,6 @@ def make_quote(db: Session, house: House, installer: User, **overrides) -> Quote
     db.add(quote)
     db.flush()
     return quote
-
-
-@pytest.fixture
-def homeowner(db: Session) -> User:
-    return make_user(db, "home@example.com", UserRole.HOMEOWNER)
-
-
-@pytest.fixture
-def installer(db: Session) -> User:
-    return make_user(db, "installer@example.com", UserRole.INSTALLER)
 
 
 @pytest.fixture

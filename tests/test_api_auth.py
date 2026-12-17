@@ -7,22 +7,7 @@ from app.core.redis import get_redis
 from app.main import app
 from app.models import User, UserRole
 from app.services import sessions
-
-PASSWORD = "Sunny#Roof1"
-SIGNUP = {
-    "name": "Hannah Rivera",
-    "email": "hannah@example.com",
-    "password": PASSWORD,
-    "role": "homeowner",
-}
-
-
-def register(client, **overrides):
-    return client.post("/api/auth/register", json=SIGNUP | overrides)
-
-
-def login(client, email=SIGNUP["email"], password=PASSWORD):
-    return client.post("/api/auth/login", json={"email": email, "password": password})
+from tests.support import PASSWORD, login, register
 
 
 def set_cookies(res) -> dict[str, str]:

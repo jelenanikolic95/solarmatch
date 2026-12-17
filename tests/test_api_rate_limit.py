@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services import rate_limit
-from tests.test_api_auth import PASSWORD, SIGNUP, login, register
+from tests.support import PASSWORD, SIGNUP, login, register
 
 
 def from_ip(ip: str) -> TestClient:

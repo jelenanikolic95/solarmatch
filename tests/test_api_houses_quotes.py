@@ -1,65 +1,9 @@
 from decimal import Decimal
 
 import pytest
-from sqlalchemy.orm import Session
 
-from app.models import House, HouseStatus, Quote, QuoteStatus, RoofType, User, UserRole
-from tests import support
-
-HOUSE = {
-    "street_address": "482 Juniper Lane",
-    "zip_code": "92101",
-    "state": "ca",
-    "avg_monthly_bill": "214.50",
-    "roof_type": "asphalt_shingle",
-    "note": "South-facing roof",
-}
-
-QUOTE = {
-    "system_size_kw": "7.5",
-    "total_price": "21000",
-    "panel_manufacturer": "SunPower",
-    "panel_count": 18,
-    "warranty_years": 25,
-    "annual_production_kwh": 10500,
-    "message": "Can start next month",
-}
-
-
-def make_user(db: Session, email: str, role: UserRole) -> User:
-    user = User(email=email, password_hash="x", name=email, role=role)
-    db.add(user)
-    db.flush()
-    return user
-
-
-as_user = support.as_user
-
-
-@pytest.fixture
-def homeowner(db):
-    return make_user(db, "home@example.com", UserRole.HOMEOWNER)
-
-
-@pytest.fixture
-def other_homeowner(db):
-    return make_user(db, "other-home@example.com", UserRole.HOMEOWNER)
-
-
-@pytest.fixture
-def installer(db):
-    return make_user(db, "installer@example.com", UserRole.INSTALLER)
-
-
-@pytest.fixture
-def other_installer(db):
-    return make_user(db, "other-installer@example.com", UserRole.INSTALLER)
-
-
-def create_house(client, owner, **overrides) -> dict:
-    res = client.post("/api/houses", json=HOUSE | overrides, headers=as_user(owner))
-    assert res.status_code == 201, res.json()
-    return res.json()
+from app.models import House, HouseStatus, Quote, QuoteStatus, RoofType
+from tests.support import HOUSE, QUOTE, as_user, create_house
 
 
 def test_requires_user(client):

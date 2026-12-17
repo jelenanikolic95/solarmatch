@@ -7,25 +7,13 @@ from sqlalchemy.orm import Session
 from app.models import House, Quote, User, UserRole
 from app.services import quotes as quote_service
 from app.services.errors import ConflictError
-from tests.test_api_houses_quotes import HOUSE, QUOTE, as_user, create_house, make_user
-
-
-@pytest.fixture
-def homeowner(db):
-    return make_user(db, "home@example.com", UserRole.HOMEOWNER)
+from tests.support import HOUSE, QUOTE, as_user, create_house, make_user
+from tests.support import send_quote as send
 
 
 @pytest.fixture
 def installers(db):
     return [make_user(db, f"inst{i}@example.com", UserRole.INSTALLER) for i in range(3)]
-
-
-def send(client, house_id, installer, **overrides) -> dict:
-    res = client.post(
-        f"/api/houses/{house_id}/quotes", json=QUOTE | overrides, headers=as_user(installer)
-    )
-    assert res.status_code == 201, res.json()
-    return res.json()
 
 
 @pytest.fixture
