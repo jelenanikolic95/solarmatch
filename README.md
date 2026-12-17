@@ -18,7 +18,8 @@ npm run dev
 ## Docker
 
 `Dockerfile` builds the app and serves it with nginx, which also forwards `/api` to the backend
-(`nginx.conf`). It is started from the backend repo with `docker compose up --build`
+(`nginx/default.conf`). Security headers (CSP, X-Frame-Options and others) are in
+`nginx/security-headers.conf` and `nginx/csp.conf`. It is started from the backend repo with `docker compose up --build`
 (see its README): the app is then at http://localhost:3000.
 
 ## Pages

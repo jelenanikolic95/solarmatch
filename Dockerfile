@@ -8,6 +8,7 @@ RUN npm run build
 
 # Serve it with nginx, which also forwards /api to the backend
 FROM nginx:1.29-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY nginx/security-headers.conf nginx/csp.conf /etc/nginx/snippets/
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
