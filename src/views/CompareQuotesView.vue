@@ -106,12 +106,16 @@ async function confirmAccept() {
   accepting.value = true
   acceptError.value = null
   try {
-    await acceptQuote(toAccept.value.id)
+    await acceptQuote(toAccept.value.id, toAccept.value.updated_at)
     closeDialog()
     justAccepted.value = true
     house.value = await myHouse(props.id)
     await loadQuotes()
   } catch (e) {
+    if (e instanceof ApiError && e.code === 'quote_changed') {
+      await showChanged(toAccept.value)
+      return
+    }
     acceptError.value = e instanceof Error ? e.message : String(e)
     if (e instanceof ApiError && e.status === 409) {
       house.value = await myHouse(props.id)
@@ -120,6 +124,47 @@ async function confirmAccept() {
   } finally {
     accepting.value = false
   }
+}
+
+const changedDialog = useTemplateRef<HTMLDialogElement>('changedDialog')
+const changed = ref<{ before: HomeownerQuote; after: HomeownerQuote } | null>(null)
+
+const changedRows = computed(() => {
+  if (!changed.value) return []
+  const { before: b, after: a } = changed.value
+  const rows = [
+    { label: 'Total price', before: money(b.total_price), after: money(a.total_price) },
+    { label: 'Price per watt', before: `$${b.price_per_watt}/W`, after: `$${a.price_per_watt}/W` },
+    { label: 'System size', before: kw(b.system_size_kw), after: kw(a.system_size_kw) },
+    {
+      label: 'Panels',
+      before: `${count(b.panel_count)} × ${b.panel_manufacturer}`,
+      after: `${count(a.panel_count)} × ${a.panel_manufacturer}`,
+    },
+    { label: 'Warranty', before: `${b.warranty_years} yrs`, after: `${a.warranty_years} yrs` },
+    {
+      label: 'Est. production',
+      before: `${kwh(b.annual_production_kwh)}/yr`,
+      after: `${kwh(a.annual_production_kwh)}/yr`,
+    },
+    { label: 'Message', before: b.message ?? '—', after: a.message ?? '—' },
+  ]
+  return rows.map((r) => ({ ...r, changed: r.before !== r.after }))
+})
+
+async function showChanged(before: HomeownerQuote) {
+  closeDialog()
+  await loadQuotes()
+  const after = quotes.value.find((q) => q.id === before.id)
+  if (!after || after.status !== 'pending') return
+  changed.value = { before, after }
+  changedDialog.value?.showModal()
+}
+
+function acceptUpdated() {
+  const quote = changed.value?.after
+  changedDialog.value?.close()
+  if (quote) askAccept(quote)
 }
 </script>
 
@@ -219,7 +264,12 @@ async function confirmAccept() {
               <td class="c-installer">
                 <span class="installer">{{ q.installer.name }}</span>
                 <span v-if="q.message" class="msg" :title="q.message">“{{ q.message }}”</span>
-                <span class="when">Received {{ relativeDate(q.created_at) }}</span>
+                <span class="when"
+                  >Received {{ relativeDate(q.created_at)
+                  }}<template v-if="q.status === 'pending' && q.updated_at !== q.created_at">
+                    · edited {{ relativeDate(q.updated_at) }}</template
+                  ></span
+                >
               </td>
               <td data-label="Total price" class="num" :class="{ sorted: sort === 'total_price' }">
                 <span class="big">{{ money(q.total_price) }}</span>
@@ -297,6 +347,45 @@ async function confirmAccept() {
           </button>
         </div>
       </form>
+    </dialog>
+
+    <dialog
+      ref="changedDialog"
+      class="confirm"
+      aria-labelledby="changed-title"
+      @close="changed = null"
+    >
+      <div v-if="changed">
+        <h2 id="changed-title">This quote just changed</h2>
+        <p class="muted">
+          <strong>{{ changed.after.installer.name }}</strong> updated their quote after you opened
+          this page, so nothing was accepted. Please review the new values.
+        </p>
+        <table class="diff">
+          <thead>
+            <tr>
+              <th scope="col"><span class="sr-only">Field</span></th>
+              <th scope="col">Before</th>
+              <th scope="col">Now</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in changedRows" :key="r.label" :class="{ changed: r.changed }">
+              <th scope="row">{{ r.label }}</th>
+              <td class="before">{{ r.before }}</td>
+              <td class="after">{{ r.after }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" @click="changedDialog?.close()">
+            Back to quotes
+          </button>
+          <button type="button" class="btn btn-sun" @click="acceptUpdated">
+            Accept new quote…
+          </button>
+        </div>
+      </div>
     </dialog>
   </main>
 </template>
@@ -751,11 +840,63 @@ tr.is-declined .installer {
   margin: 0.9rem 0 0;
 }
 
+.diff {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.diff th,
+.diff td {
+  padding: 0.45rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.diff thead th {
+  color: var(--ink-faint);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.diff tbody th {
+  color: var(--ink-soft);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.diff td {
+  color: var(--ink-faint);
+}
+
+.diff tr.changed {
+  background: #fff4d6;
+}
+
+.diff tr.changed .before {
+  text-decoration: line-through;
+}
+
+.diff tr.changed .after {
+  color: var(--ink);
+  font-weight: 750;
+}
+
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 1.25rem;
+}
+
+@media (max-width: 480px) {
+  .dialog-actions .btn {
+    flex: 1 1 auto;
+  }
 }
 
 .sr-only {

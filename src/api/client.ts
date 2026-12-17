@@ -3,6 +3,7 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public fieldErrors: Record<string, string> = {},
+    public code?: string,
   ) {
     super(message)
   }
@@ -16,6 +17,7 @@ export function setCurrentUserId(id: number | null) {
 
 interface ValidationBody {
   detail?: string
+  code?: string
   errors?: { field: string | null; message: string }[]
 }
 
@@ -51,7 +53,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     res.status === 502 || res.status === 504
       ? 'Cannot reach the server. Is the backend running?'
       : (data.detail ?? `Request failed (${res.status})`)
-  throw new ApiError(res.status, message, fieldErrors)
+  throw new ApiError(res.status, message, fieldErrors, data.code)
 }
 
 export const api = {
