@@ -15,6 +15,12 @@ npm run dev
   (see `server.proxy` in `vite.config.ts`), so the backend needs to be running too.
 - Backend on another port: `API_TARGET=http://127.0.0.1:8001 npm run dev`
 
+## Docker
+
+`Dockerfile` builds the app and serves it with nginx, which also forwards `/api` to the backend
+(`nginx.conf`). It is started from the backend repo with `docker compose up --build`
+(see its README): the app is then at http://localhost:3000.
+
 ## Pages
 
 | Path | Who | What |
