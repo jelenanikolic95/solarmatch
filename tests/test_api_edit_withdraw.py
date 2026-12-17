@@ -151,6 +151,57 @@ def test_installer_can_quote_again_after_withdrawing(client, installer, house):
     assert second["status"] == "pending"
 
 
+# ---------- accepting a quote that changed meanwhile ----------
+
+
+def accept(client, quote_id, homeowner, expected_updated_at):
+    return client.post(f"/api/quotes/{quote_id}/accept", headers=as_user(homeowner),
+                       json={"expected_updated_at": expected_updated_at})
+
+
+def test_accept_with_current_version(client, homeowner, installer, house):
+    quote = send(client, house["id"], installer)
+    seen = compare(client, house["id"], homeowner)[0]
+    res = accept(client, quote["id"], homeowner, seen["updated_at"])
+    assert res.status_code == 200, res.json()
+    assert res.json()["status"] == "accepted"
+
+
+def test_accept_refused_if_quote_changed_since_seen(client, homeowner, installer, house):
+    quote = send(client, house["id"], installer)
+    seen = compare(client, house["id"], homeowner)[0]
+    assert edit(client, quote["id"], installer, total_price="30000").status_code == 200
+
+    res = accept(client, quote["id"], homeowner, seen["updated_at"])
+    assert res.status_code == 409
+    assert res.json()["code"] == "quote_changed"
+    assert "changed this quote" in res.json()["detail"]
+
+    # Nothing happened: still pending, project still open.
+    fresh = compare(client, house["id"], homeowner)[0]
+    assert fresh["status"] == "pending" and fresh["total_price"] == "30000.00"
+    detail = client.get(f"/api/houses/mine/{house['id']}", headers=as_user(homeowner)).json()
+    assert detail["status"] == "open"
+
+    # After reviewing the new values, accepting works.
+    assert accept(client, quote["id"], homeowner, fresh["updated_at"]).status_code == 200
+
+
+def test_other_errors_have_no_code(client, homeowner, installer, house):
+    quote = send(client, house["id"], installer)
+    withdraw(client, quote["id"], installer)
+    res = accept(client, quote["id"], homeowner, quote["updated_at"])
+    assert res.status_code == 409
+    assert "code" not in res.json()  # withdrawn wins over "changed": it can't be accepted at all
+
+
+def test_accept_rejects_bad_timestamp(client, homeowner, installer, house):
+    quote = send(client, house["id"], installer)
+    res = accept(client, quote["id"], homeowner, "yesterday")
+    assert res.status_code == 422
+    assert res.json()["errors"][0]["field"] == "expected_updated_at"
+
+
 # ---------- concurrency: withdraw/edit vs accept ----------
 
 

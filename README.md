@@ -25,7 +25,7 @@ uv run uvicorn app.main:app --reload
 | GET | `/api/houses/mine` | homeowner | their houses, with quote counts |
 | GET | `/api/houses/mine/{id}` | homeowner | one of their houses |
 | GET | `/api/houses/{id}/quotes?sort=total_price\|price_per_watt\|warranty` | homeowner | compare quotes on their house (withdrawn ones excluded) |
-| POST | `/api/quotes/{id}/accept` | homeowner | accept a quote → house `closed`, other pending quotes `declined`; again → 409 |
+| POST | `/api/quotes/{id}/accept` | homeowner | accept a quote → house `closed`, other pending quotes `declined`; again → 409. Body `{"expected_updated_at": ...}` (the quote's `updated_at` as shown): if the installer changed it since → 409 with `"code": "quote_changed"` |
 | GET | `/api/houses/open?state=CA` | installer | open projects, optional state filter, **no address** |
 | GET | `/api/houses/{id}` | installer | one project; address only if their quote was accepted |
 | POST | `/api/houses/{id}/quotes` | installer | submit a quote (more than one allowed); closed project → 409 |

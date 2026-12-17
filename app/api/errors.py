@@ -28,11 +28,13 @@ def friendly_message(err: dict) -> str:
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ServiceError)
     async def service_error(_: Request, exc: ServiceError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
+        content = {"detail": exc.message}
+        if exc.code:
+            content["code"] = exc.code
+        return JSONResponse(status_code=exc.status_code, content=content)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
-        """Clear messages: {"detail": "...", "errors": [{"field": "total_price", "message": "..."}]}"""
         errors = []
         for err in exc.errors():
             loc = [str(part) for part in err["loc"]]

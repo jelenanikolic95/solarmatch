@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -7,8 +9,6 @@ from app.schemas.quote import QuoteCreate
 from app.services.errors import ConflictError, NotFoundError
 from app.services.houses import get_owned_house
 
-# Best quote first: lowest price, lowest price per watt, longest warranty.
-# Price per watt is sorted in the DB using the same formula as Quote.price_per_watt.
 SORT_ORDER = {
     QuoteSort.TOTAL_PRICE: [Quote.total_price.asc()],
     QuoteSort.PRICE_PER_WATT: [Quote.price_per_watt.asc(), Quote.total_price.asc()],
@@ -17,8 +17,6 @@ SORT_ORDER = {
 
 
 def submit_quote(db: Session, house_id: int, installer: User, data: QuoteCreate) -> Quote:
-    # FOR UPDATE locks the house row until the transaction ends: if the homeowner is
-    # accepting a quote right now, we wait for them and then see the house is closed.
     house = db.scalar(select(House).where(House.id == house_id).with_for_update())
     if house is None:
         raise NotFoundError("Project not found")
@@ -98,7 +96,9 @@ def list_house_quotes(
     )
 
 
-def accept_quote(db: Session, quote_id: int, owner: User) -> Quote:
+def accept_quote(
+    db: Session, quote_id: int, owner: User, *, expected_updated_at: datetime | None = None
+) -> Quote:
     house_id = db.scalar(
         select(Quote.house_id)
         .join(House, House.id == Quote.house_id)
@@ -122,6 +122,12 @@ def accept_quote(db: Session, quote_id: int, owner: User) -> Quote:
     assert quote is not None
     if quote.status != QuoteStatus.PENDING:
         raise ConflictError(f"Only pending quotes can be accepted (this one is {quote.status})")
+    if expected_updated_at is not None and quote.updated_at != expected_updated_at:
+        raise ConflictError(
+            "The installer changed this quote after you opened it. "
+            "Review the new values before accepting.",
+            code="quote_changed",
+        )
 
     quote.status = QuoteStatus.ACCEPTED
     db.execute(
