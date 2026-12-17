@@ -1,5 +1,6 @@
 class ServiceError(Exception):
     status_code = 400
+    headers: dict[str, str] | None = None
 
     def __init__(self, message: str, *, code: str | None = None):
         super().__init__(message)

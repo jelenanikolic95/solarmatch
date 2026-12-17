@@ -76,6 +76,13 @@ session can be ended at once by deleting its keys. Details in `app/services/sess
 - Passwords are stored as bcrypt hashes. A new password needs at least 7 characters, an
   uppercase letter and a symbol.
 - A wrong email and a wrong password get the same answer, in the same time.
+- Attempt limits (counters in Redis, `app/services/rate_limit.py`), answered with 429 and
+  `Retry-After`:
+  - login: 5 failures per email + IP, 20 per email, 20 per IP, all per 15 minutes.
+    A successful login resets the email + IP counter.
+  - sign-up: 10 attempts per IP per hour.
+- Behind nginx the client IP comes from `X-Forwarded-For`, which nginx overwrites with the real
+  address; uvicorn trusts it only from `FORWARDED_ALLOW_IPS`.
 - API clients may send `Authorization: Bearer <access token>` instead of the cookie.
 
 ## Database (PostgreSQL) and Redis

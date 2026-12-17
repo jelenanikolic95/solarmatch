@@ -33,7 +33,7 @@ def register_error_handlers(app: FastAPI) -> None:
         content = {"detail": exc.message}
         if exc.code:
             content["code"] = exc.code
-        return JSONResponse(status_code=exc.status_code, content=content)
+        return JSONResponse(status_code=exc.status_code, content=content, headers=exc.headers)
 
     @app.exception_handler(RedisConnectionError)
     async def redis_down(_: Request, __: RedisConnectionError) -> JSONResponse:
