@@ -103,6 +103,51 @@ session can be ended at once by deleting its keys. Details in `app/services/sess
 uv run pytest
 ```
 
+Shared sample data and helpers (`HOUSE`, `QUOTE`, `make_user`, `as_user`, `create_house`,
+`send_quote`…) are in `tests/support.py`; fixtures (`client`, `db`, `redis`, `homeowner`,
+`installer`…) in `tests/conftest.py`. A new test file should import from there, not from
+another test file.
+
+## Code style
+
+[Ruff](https://docs.astral.sh/ruff/) checks and formats the code (settings in `pyproject.toml`):
+
+```bash
+uv run ruff check --fix .   # lint, with safe fixes
+uv run ruff format .        # format
+```
+
+In VS Code, install the recommended extensions (Ruff, Python): files are then formatted and
+their imports sorted on save (`.vscode/settings.json`).
+
+## How to add…
+
+### A field (e.g. a new column on houses)
+
+1. **Model**: add the column in `app/models/` (with a `CheckConstraint` if some values make
+   no sense, like a negative price).
+2. **Migration**: `uv run alembic revision --autogenerate -m "add <field> to houses"`, read
+   the generated file, then `uv run alembic upgrade head`.
+3. **Schemas**: add it to the input schema (`…Create`, with its validation) and/or the output
+   schemas (`…Out`) in `app/schemas/`. Only fields in an `…Out` schema reach the client, so a
+   private value (like the street address) stays out of the public one.
+4. **Services**: only if the field changes a rule (who sees it, what is allowed).
+5. **Tests**: add the value to `HOUSE`/`QUOTE` in `tests/support.py` if it is required, and a
+   test for its validation. Run `uv run pytest`.
+6. **Frontend**: run `npm run gen:api` there (see its README). Its type check then points to
+   every form that is missing the field.
+
+### An endpoint
+
+1. Schemas for the body and the answer in `app/schemas/`.
+2. The logic in `app/services/` (raise `NotFoundError`, `ConflictError`… from
+   `app/services/errors.py`; they become clean JSON errors).
+3. The route in `app/api/routes/`; use `Homeowner`, `Installer` or `CurrentUser` from
+   `app/api/deps.py` to require a login and a role.
+4. Tests in `tests/test_api_*.py`, including "the wrong role gets 403" and "someone else's
+   data gets 404".
+5. Add a line to the API table above, then `npm run gen:api` in the frontend.
+
 ## Structure
 
 ```
