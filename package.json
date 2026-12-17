@@ -12,7 +12,8 @@
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
-    "format": "prettier --write --experimental-cli src/"
+    "format": "prettier --write --experimental-cli src/",
+    "gen:api": "openapi-typescript ${API_SCHEMA:-http://127.0.0.1:8000/openapi.json} -o src/types/schema.ts && prettier --write src/types/schema.ts"
   },
   "dependencies": {
     "pinia": "^4.0.3",
@@ -31,6 +32,7 @@
     "eslint-plugin-vue": "~10.11.0",
     "jiti": "^2.7.0",
     "npm-run-all2": "^9.0.3",
+    "openapi-typescript": "^7.13.0",
     "oxlint": "~1.82.0",
     "prettier": "3.9.6",
     "typescript": "~6.0.0",
@@ -41,5 +43,10 @@
   },
   "engines": {
     "node": "^22.18.0 || >=24.12.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

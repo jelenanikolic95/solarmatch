@@ -1,29 +1,38 @@
-export type UserRole = 'homeowner' | 'installer'
-export type RoofType = 'asphalt_shingle' | 'metal' | 'tile' | 'flat'
-export type HouseStatus = 'open' | 'closed'
-export type QuoteStatus = 'pending' | 'accepted' | 'declined' | 'withdrawn'
-export type QuoteSort = 'total_price' | 'price_per_watt' | 'warranty'
+import type { components } from './schema'
 
-export interface User {
-  id: number
-  email: string
-  name: string
-  role: UserRole
-}
+type Schemas = components['schemas']
 
-export interface RegisterIn {
+export type UserRole = Schemas['UserRole']
+export type RoofType = Schemas['RoofType']
+export type HouseStatus = Schemas['HouseStatus']
+export type QuoteStatus = Schemas['QuoteStatus']
+export type QuoteSort = Schemas['QuoteSort']
+
+export type User = Schemas['UserOut']
+export type LoginIn = Schemas['LoginIn']
+
+export type OwnerHouse = Schemas['HouseOwnerOut']
+export type PublicHouse = Schemas['HousePublicOut']
+export type HouseSummary = Schemas['HouseSummary']
+
+export type Quote = Schemas['QuoteOut']
+export type InstallerQuote = Schemas['InstallerQuoteOut']
+export type HomeownerQuote = Schemas['HomeownerQuoteOut']
+
+type SameKeys<A, B> = [Exclude<keyof A, keyof B> | Exclude<keyof B, keyof A>] extends [never]
+  ? true
+  : false
+type Assert<T extends true> = T
+
+export interface RegisterFormData {
   name: string
   email: string
   password: string
   role: UserRole | ''
 }
+export type RegisterFormMatchesApi = Assert<SameKeys<RegisterFormData, Schemas['RegisterIn']>>
 
-export interface LoginIn {
-  email: string
-  password: string
-}
-
-export interface HouseCreate {
+export interface HouseFormData {
   street_address: string
   zip_code: string
   state: string
@@ -31,40 +40,9 @@ export interface HouseCreate {
   roof_type: RoofType | ''
   note: string
 }
+export type HouseFormMatchesApi = Assert<SameKeys<HouseFormData, Schemas['HouseCreate']>>
 
-export interface OwnerHouse {
-  id: number
-  street_address: string
-  zip_code: string
-  state: string
-  avg_monthly_bill: string
-  roof_type: RoofType
-  note: string | null
-  status: HouseStatus
-  created_at: string
-  quote_count: number
-}
-
-export interface PublicHouse {
-  id: number
-  zip_code: string
-  state: string
-  avg_monthly_bill: string
-  roof_type: RoofType
-  note: string | null
-  status: HouseStatus
-  created_at: string
-  street_address: string | null
-}
-
-export interface HouseSummary {
-  id: number
-  zip_code: string
-  state: string
-  status: HouseStatus
-}
-
-export interface QuoteCreate {
+export interface QuoteFormData {
   system_size_kw: string
   total_price: string
   panel_manufacturer: string
@@ -73,27 +51,4 @@ export interface QuoteCreate {
   annual_production_kwh: number | null
   message: string
 }
-
-export interface Quote {
-  id: number
-  house_id: number
-  system_size_kw: string
-  total_price: string
-  price_per_watt: string
-  panel_manufacturer: string
-  panel_count: number
-  warranty_years: number
-  annual_production_kwh: number
-  message: string | null
-  status: QuoteStatus
-  created_at: string
-  updated_at: string
-}
-
-export interface InstallerQuote extends Quote {
-  house: HouseSummary
-}
-
-export interface HomeownerQuote extends Quote {
-  installer: { id: number; name: string }
-}
+export type QuoteFormMatchesApi = Assert<SameKeys<QuoteFormData, Schemas['QuoteCreate']>>

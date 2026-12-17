@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { ApiError } from '@/api/client'
 import { createHouse } from '@/api/endpoints'
 import HouseIcon from '@/components/HouseIcon.vue'
+import { useFormSubmit } from '@/composables/useFormSubmit'
 import { ROOF_LABELS } from '@/lib/format'
 import { STATE_OPTIONS } from '@/lib/usStates'
-import type { HouseCreate, RoofType } from '@/types/api'
+import type { HouseFormData, RoofType } from '@/types/api'
 
 const router = useRouter()
 
-const form = reactive<HouseCreate>({
+const form = reactive<HouseFormData>({
   street_address: '',
   zip_code: '',
   state: '',
@@ -18,31 +18,13 @@ const form = reactive<HouseCreate>({
   roof_type: '',
   note: '',
 })
-const errors = ref<Record<string, string>>({})
-const formError = ref<string | null>(null)
-const saving = ref(false)
+const { errors, formError, saving, submit } = useFormSubmit()
 
 const roofTypes = Object.keys(ROOF_LABELS) as RoofType[]
 
-async function submit() {
-  errors.value = {}
-  formError.value = null
-  saving.value = true
-  try {
-    const house = await createHouse(form)
-    router.push({ name: 'my-houses', query: { created: house.id } })
-  } catch (e) {
-    if (e instanceof ApiError) {
-      errors.value = e.fieldErrors
-      formError.value = Object.keys(e.fieldErrors).length
-        ? 'Please fix the highlighted fields.'
-        : e.message
-    } else {
-      formError.value = String(e)
-    }
-  } finally {
-    saving.value = false
-  }
+async function save() {
+  const house = await submit(() => createHouse(form))
+  if (house) router.push({ name: 'my-houses', query: { created: house.id } })
 }
 </script>
 
@@ -59,7 +41,7 @@ async function submit() {
       </div>
     </div>
 
-    <form class="card card-pad" novalidate @submit.prevent="submit">
+    <form class="card card-pad" novalidate @submit.prevent="save">
       <div class="form-grid">
         <div class="field span-2">
           <label for="street">Street address</label>
@@ -147,7 +129,7 @@ async function submit() {
         {{ formError }}
       </p>
 
-      <div class="actions">
+      <div class="form-actions">
         <RouterLink :to="{ name: 'my-houses' }" class="btn btn-ghost">Cancel</RouterLink>
         <button type="submit" class="btn btn-sun" :disabled="saving">
           {{ saving ? 'Posting…' : 'Post my home' }}
@@ -172,12 +154,5 @@ async function submit() {
 .bare legend {
   padding: 0;
   margin-bottom: 0.35rem;
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
 }
 </style>

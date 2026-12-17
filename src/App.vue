@@ -10,8 +10,7 @@ const auth = useAuthStore()
   <AppHeader />
   <div v-if="auth.error" class="container" style="padding-top: 1.5rem">
     <p class="alert alert-error" role="alert">
-      {{ auth.error }} Start it with <code>uv run uvicorn app.main:app --reload</code> and
-      refresh.
+      {{ auth.error }} Start it with <code>uv run uvicorn app.main:app --reload</code> and refresh.
     </p>
   </div>
   <RouterView />
