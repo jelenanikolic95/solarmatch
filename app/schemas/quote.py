@@ -27,6 +27,10 @@ class QuoteCreate(BaseModel):
         return v or None
 
 
+class QuoteAccept(BaseModel):
+    expected_updated_at: datetime | None = None
+
+
 class QuoteOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

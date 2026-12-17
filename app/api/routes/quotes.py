@@ -1,8 +1,10 @@
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Body
 
 from app.api.deps import DbSession, Homeowner, Installer
 from app.models import Quote
-from app.schemas.quote import HomeownerQuoteOut, InstallerQuoteOut, QuoteCreate
+from app.schemas.quote import HomeownerQuoteOut, InstallerQuoteOut, QuoteAccept, QuoteCreate
 from app.services import quotes as quote_service
 
 router = APIRouter(prefix="/quotes", tags=["quotes"])
@@ -24,5 +26,11 @@ def withdraw_quote(quote_id: int, db: DbSession, installer: Installer) -> Quote:
 
 
 @router.post("/{quote_id}/accept", response_model=HomeownerQuoteOut)
-def accept_quote(quote_id: int, db: DbSession, owner: Homeowner) -> Quote:
-    return quote_service.accept_quote(db, quote_id, owner)
+def accept_quote(
+    quote_id: int,
+    db: DbSession,
+    owner: Homeowner,
+    data: Annotated[QuoteAccept | None, Body()] = None,
+) -> Quote:
+    expected = data.expected_updated_at if data else None
+    return quote_service.accept_quote(db, quote_id, owner, expected_updated_at=expected)
