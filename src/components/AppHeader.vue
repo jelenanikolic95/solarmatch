@@ -1,10 +1,22 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
-import { useSessionStore } from '@/stores/session'
+import { ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import SunLogo from './SunLogo.vue'
-import UserSwitcher from './UserSwitcher.vue'
 
-const session = useSessionStore()
+const auth = useAuthStore()
+const router = useRouter()
+const loggingOut = ref(false)
+
+async function logout() {
+  loggingOut.value = true
+  try {
+    await auth.logout()
+  } finally {
+    loggingOut.value = false
+    router.push({ name: 'home' })
+  }
+}
 </script>
 
 <template>
@@ -16,17 +28,29 @@ const session = useSessionStore()
       </RouterLink>
 
       <nav aria-label="Main">
-        <template v-if="session.isHomeowner">
+        <template v-if="auth.isHomeowner">
           <RouterLink :to="{ name: 'my-houses' }">My homes</RouterLink>
           <RouterLink :to="{ name: 'new-house' }">Add a home</RouterLink>
         </template>
-        <template v-else-if="session.isInstaller">
+        <template v-else-if="auth.isInstaller">
           <RouterLink :to="{ name: 'browse' }">Open projects</RouterLink>
           <RouterLink :to="{ name: 'my-quotes' }">My quotes</RouterLink>
         </template>
       </nav>
 
-      <UserSwitcher />
+      <div v-if="auth.user" class="account">
+        <span class="who">
+          <strong>{{ auth.user.name }}</strong>
+          <small>{{ auth.user.role === 'homeowner' ? 'Homeowner' : 'Installer' }}</small>
+        </span>
+        <button type="button" class="btn btn-sm btn-header" :disabled="loggingOut" @click="logout">
+          {{ loggingOut ? 'Logging out…' : 'Log out' }}
+        </button>
+      </div>
+      <div v-else class="account">
+        <RouterLink :to="{ name: 'login' }" class="btn btn-sm btn-header">Log in</RouterLink>
+        <RouterLink :to="{ name: 'register' }" class="btn btn-sm btn-sun">Sign up</RouterLink>
+      </div>
     </div>
   </header>
 </template>
@@ -91,5 +115,34 @@ nav a:hover {
 nav a.router-link-exact-active {
   color: var(--night);
   background: var(--sun);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+  font-size: 0.9rem;
+}
+
+.who small {
+  color: rgb(255 255 255 / 60%);
+  font-size: 0.78rem;
+}
+
+.btn-header {
+  background: transparent;
+  color: #fff;
+  border: 1.5px solid rgb(255 255 255 / 25%);
+}
+
+.btn-header:hover:not(:disabled) {
+  background: rgb(255 255 255 / 10%);
 }
 </style>

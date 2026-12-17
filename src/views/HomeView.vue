@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import HeroIllustration from '@/components/HeroIllustration.vue'
-import { useSessionStore } from '@/stores/session'
+import { useAuthStore } from '@/stores/auth'
 
-const session = useSessionStore()
+const auth = useAuthStore()
 </script>
 
 <template>
@@ -19,24 +19,24 @@ const session = useSessionStore()
         </p>
 
         <div class="cta">
-          <template v-if="session.isHomeowner">
+          <template v-if="auth.isHomeowner">
             <RouterLink :to="{ name: 'new-house' }" class="btn btn-sun">Add your home</RouterLink>
             <RouterLink :to="{ name: 'my-houses' }" class="btn btn-ghost">My homes</RouterLink>
           </template>
-          <template v-else-if="session.isInstaller">
+          <template v-else-if="auth.isInstaller">
             <RouterLink :to="{ name: 'browse' }" class="btn btn-sun"
               >Browse open projects</RouterLink
             >
             <RouterLink :to="{ name: 'my-quotes' }" class="btn btn-ghost">My quotes</RouterLink>
           </template>
-          <p v-else class="pick">
-            <span aria-hidden="true">↗</span> Pick a demo homeowner or installer in the top-right to
-            get started.
-          </p>
+          <template v-else>
+            <RouterLink :to="{ name: 'register' }" class="btn btn-sun">Get started</RouterLink>
+            <RouterLink :to="{ name: 'login' }" class="btn btn-ghost">Log in</RouterLink>
+          </template>
         </div>
 
-        <p v-if="session.user" class="welcome muted">
-          Signed in as <strong>{{ session.user.name }}</strong> ({{ session.user.role }})
+        <p v-if="auth.user" class="welcome muted">
+          Signed in as <strong>{{ auth.user.name }}</strong> ({{ auth.user.role }})
         </p>
       </div>
 
@@ -98,15 +98,6 @@ h1 {
   gap: 0.75rem;
   flex-wrap: wrap;
   margin-top: 1.75rem;
-}
-
-.pick {
-  margin: 0;
-  padding: 0.85rem 1.1rem;
-  border-radius: var(--radius-sm);
-  background: #fff3d1;
-  color: #7a4500;
-  font-weight: 600;
 }
 
 .welcome {

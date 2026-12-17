@@ -11,6 +11,18 @@ export interface User {
   role: UserRole
 }
 
+export interface RegisterIn {
+  name: string
+  email: string
+  password: string
+  role: UserRole | ''
+}
+
+export interface LoginIn {
+  email: string
+  password: string
+}
+
 export interface HouseCreate {
   street_address: string
   zip_code: string

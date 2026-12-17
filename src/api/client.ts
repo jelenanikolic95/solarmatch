@@ -9,10 +9,22 @@ export class ApiError extends Error {
   }
 }
 
-let currentUserId: number | null = null
+let onSessionExpired: (() => void) | null = null
 
-export function setCurrentUserId(id: number | null) {
-  currentUserId = id
+export function setSessionExpiredHandler(handler: () => void) {
+  onSessionExpired = handler
+}
+
+let refreshing: Promise<boolean> | null = null
+
+function refreshSession(): Promise<boolean> {
+  refreshing ??= fetch('/api/auth/refresh', { method: 'POST' })
+    .then((res) => res.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null
+    })
+  return refreshing
 }
 
 interface ValidationBody {
@@ -21,20 +33,28 @@ interface ValidationBody {
   errors?: { field: string | null; message: string }[]
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (currentUserId !== null) headers['X-User-Id'] = String(currentUserId)
-
-  let res: Response
   try {
-    res = await fetch(`/api${path}`, {
+    return await fetch(`/api${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Is the backend running?')
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res = await send(method, path, body)
+
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    if (await refreshSession()) {
+      res = await send(method, path, body)
+    }
+    if (res.status === 401) onSessionExpired?.()
   }
 
   if (res.ok) {

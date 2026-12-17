@@ -3,15 +3,20 @@ import type {
   HomeownerQuote,
   HouseCreate,
   InstallerQuote,
+  LoginIn,
   OwnerHouse,
   PublicHouse,
   Quote,
   QuoteCreate,
   QuoteSort,
+  RegisterIn,
   User,
 } from '@/types/api'
 
-export const devUsers = () => api.get<User[]>('/dev/users')
+export const me = () => api.get<User>('/me')
+export const register = (data: RegisterIn) => api.post<User>('/auth/register', data)
+export const login = (data: LoginIn) => api.post<User>('/auth/login', data)
+export const logout = () => api.post<void>('/auth/logout', {})
 
 export const createHouse = (data: HouseCreate) => api.post<OwnerHouse>('/houses', data)
 export const myHouses = () => api.get<OwnerHouse[]>('/houses/mine')

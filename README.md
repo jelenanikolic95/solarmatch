@@ -26,6 +26,7 @@ npm run dev
 | Path | Who | What |
 |---|---|---|
 | `/` | everyone | home |
+| `/login`, `/register` | logged out | log in, create an account |
 | `/homes` | homeowner | my houses |
 | `/homes/new` | homeowner | add a house |
 | `/homes/:id?sort=price_per_watt` | homeowner | compare quotes side by side + accept one |
@@ -33,9 +34,11 @@ npm run dev
 | `/projects/:id?edit=12` | installer | project details + submit a quote; edit or withdraw pending ones |
 | `/quotes` | installer | my quotes and their status; edit or withdraw pending ones |
 
-**Temporary login:** pick a demo user in the header ("Demo" menu). The choice is saved in
-`localStorage`, and the API client sends it as an `X-User-Id` header. When login/register arrive,
-only `src/stores/session.ts` and `src/api/client.ts` change.
+**Login:** `/login` and `/register`. The backend keeps the session in httpOnly cookies, so the
+app never sees or stores a token. `src/api/client.ts` renews an expired access token by itself
+(one `/api/auth/refresh` call, shared by parallel requests); if that fails, the user is sent to
+the login page. `src/stores/auth.ts` holds the logged-in user. Demo accounts (from the backend
+seed) use the password `Solar2026!`, e.g. `hannah@example.com` or `sales@sunrisesolar.example`.
 
 ## Commands
 

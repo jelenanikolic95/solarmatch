@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
-import { useSessionStore } from '@/stores/session'
+import { useAuthStore } from '@/stores/auth'
 
-const session = useSessionStore()
+const auth = useAuthStore()
 </script>
 
 <template>
   <AppHeader />
-  <div v-if="session.error" class="container" style="padding-top: 1.5rem">
+  <div v-if="auth.error" class="container" style="padding-top: 1.5rem">
     <p class="alert alert-error" role="alert">
-      {{ session.error }} Start it with <code>uv run uvicorn app.main:app --reload</code> and
+      {{ auth.error }} Start it with <code>uv run uvicorn app.main:app --reload</code> and
       refresh.
     </p>
   </div>
