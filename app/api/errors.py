@@ -48,7 +48,9 @@ def register_error_handlers(app: FastAPI) -> None:
         errors = []
         for err in exc.errors():
             loc = [str(part) for part in err["loc"]]
-            field = ".".join(loc[1:]) if loc and loc[0] in {"body", "query", "path"} else ".".join(loc)
+            field = (
+                ".".join(loc[1:]) if loc and loc[0] in {"body", "query", "path"} else ".".join(loc)
+            )
             errors.append({"field": field or None, "message": friendly_message(err)})
         return JSONResponse(
             status_code=422,

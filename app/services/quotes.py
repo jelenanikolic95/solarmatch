@@ -30,9 +30,7 @@ def submit_quote(db: Session, house_id: int, installer: User, data: QuoteCreate)
     return quote
 
 
-def list_installer_quotes(
-    db: Session, installer: User, house_id: int | None = None
-) -> list[Quote]:
+def list_installer_quotes(db: Session, installer: User, house_id: int | None = None) -> list[Quote]:
     query = (
         select(Quote)
         .where(Quote.installer_id == installer.id)
@@ -108,9 +106,10 @@ def accept_quote(
         raise NotFoundError("Quote not found")
 
     house = db.scalar(
-        select(House).where(House.id == house_id).with_for_update().execution_options(
-            populate_existing=True
-        )
+        select(House)
+        .where(House.id == house_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     assert house is not None
     if house.status != HouseStatus.OPEN:

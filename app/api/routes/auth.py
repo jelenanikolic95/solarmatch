@@ -22,12 +22,18 @@ def client_ip(request: Request) -> str:
 def set_session_cookies(response: Response, pair: sessions.TokenPair) -> None:
     common = {"httponly": True, "secure": settings.cookie_secure, "samesite": "lax"}
     response.set_cookie(
-        settings.access_cookie_name, pair.access, max_age=settings.access_token_ttl_seconds,
-        path=settings.api_prefix, **common,
+        settings.access_cookie_name,
+        pair.access,
+        max_age=settings.access_token_ttl_seconds,
+        path=settings.api_prefix,
+        **common,
     )
     response.set_cookie(
-        settings.refresh_cookie_name, pair.refresh, max_age=settings.refresh_token_ttl_seconds,
-        path=REFRESH_PATH, **common,
+        settings.refresh_cookie_name,
+        pair.refresh,
+        max_age=settings.refresh_token_ttl_seconds,
+        path=REFRESH_PATH,
+        **common,
     )
 
 
@@ -72,7 +78,9 @@ def login(
     return user
 
 
-@router.post("/refresh", response_model=UserOut, responses={401: {"description": "Session expired"}})
+@router.post(
+    "/refresh", response_model=UserOut, responses={401: {"description": "Session expired"}}
+)
 def refresh(request: Request, response: Response, db: DbSession, r: RedisClient):
     """Swap the refresh cookie for a new access + refresh pair."""
     token = request.cookies.get(settings.refresh_cookie_name)
@@ -80,12 +88,12 @@ def refresh(request: Request, response: Response, db: DbSession, r: RedisClient)
     user = db.get(User, rotated[0]) if rotated else None
     if rotated is None or user is None:
         if rotated:
-            sessions.revoke_user(r, rotated[0])  
+            sessions.revoke_user(r, rotated[0])
         expired = JSONResponse(
             {"detail": "Session expired, please log in again"},
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
-        clear_session_cookies(expired)  
+        clear_session_cookies(expired)
         return expired
     set_session_cookies(response, rotated[1])
     return user
@@ -96,7 +104,9 @@ def logout(request: Request, r: RedisClient) -> Response:
     """End the session. Works without a valid token: an expired session can still log out
     and get rid of its cookies."""
     sessions.revoke_tokens(
-        r, request.cookies.get(settings.access_cookie_name), request.cookies.get(settings.refresh_cookie_name)
+        r,
+        request.cookies.get(settings.access_cookie_name),
+        request.cookies.get(settings.refresh_cookie_name),
     )
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     clear_session_cookies(response)

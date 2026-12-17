@@ -24,7 +24,7 @@ def _quote_count():
 
 
 def get_owned_house(db: Session, house_id: int, owner: User) -> House:
-    """The house only if it belongs to this owner. Someone else's house = 404 (we don't reveal it exists)."""
+    """Someone else's house is a 404, so its existence isn't revealed."""
     house = db.scalar(select(House).where(House.id == house_id, House.owner_id == owner.id))
     if house is None:
         raise NotFoundError("Project not found")

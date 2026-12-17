@@ -42,7 +42,9 @@ def house_quotes(
 def open_houses(
     db: DbSession,
     installer: Installer,
-    state: Annotated[str | None, Query(), AfterValidator(lambda v: v and normalize_state(v))] = None,
+    state: Annotated[
+        str | None, Query(), AfterValidator(lambda v: v and normalize_state(v))
+    ] = None,
 ):
     return house_service.list_open_houses(db, state)
 
@@ -52,8 +54,6 @@ def house_for_installer(house_id: int, db: DbSession, installer: Installer):
     return house_service.get_house_for_installer(db, house_id, installer)
 
 
-@router.post(
-    "/{house_id}/quotes", response_model=QuoteOut, status_code=status.HTTP_201_CREATED
-)
+@router.post("/{house_id}/quotes", response_model=QuoteOut, status_code=status.HTTP_201_CREATED)
 def submit_quote(house_id: int, data: QuoteCreate, db: DbSession, installer: Installer) -> Quote:
     return quote_service.submit_quote(db, house_id, installer, data)

@@ -29,7 +29,9 @@ def register(db: Session, data: RegisterIn) -> User:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise ConflictError("An account with this email already exists", code="email_taken") from None
+        raise ConflictError(
+            "An account with this email already exists", code="email_taken"
+        ) from None
     db.refresh(user)
     return user
 

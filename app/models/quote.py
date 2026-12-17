@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
@@ -19,6 +20,10 @@ from app.db.base import Base
 from app.models.enums import QuoteStatus
 from app.models.types import str_enum
 
+if TYPE_CHECKING:
+    from app.models.house import House
+    from app.models.user import User
+
 CENT = Decimal("0.01")
 
 
@@ -29,9 +34,7 @@ class Quote(Base):
         CheckConstraint("total_price > 0", name="total_price_positive"),
         CheckConstraint("panel_count > 0", name="panel_count_positive"),
         CheckConstraint("warranty_years > 0", name="warranty_years_positive"),
-        CheckConstraint(
-            "annual_production_kwh > 0", name="annual_production_kwh_positive"
-        ),
+        CheckConstraint("annual_production_kwh > 0", name="annual_production_kwh_positive"),
         Index(
             "uq_quotes_one_accepted_per_house",
             "house_id",
@@ -41,9 +44,7 @@ class Quote(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    house_id: Mapped[int] = mapped_column(
-        ForeignKey("houses.id", ondelete="CASCADE"), index=True
-    )
+    house_id: Mapped[int] = mapped_column(ForeignKey("houses.id", ondelete="CASCADE"), index=True)
     installer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
 
     system_size_kw: Mapped[Decimal] = mapped_column(Numeric(7, 2))
@@ -60,9 +61,7 @@ class Quote(Base):
         server_default=QuoteStatus.PENDING.value,
         index=True,
     )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.clock_timestamp()
     )
