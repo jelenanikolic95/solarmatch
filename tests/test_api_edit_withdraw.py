@@ -32,15 +32,15 @@ def house(client, homeowner):
 
 
 def send(client, house_id, installer, **overrides) -> dict:
-    res = client.post(f"/api/houses/{house_id}/quotes", json=QUOTE | overrides,
-                      headers=as_user(installer))
+    res = client.post(
+        f"/api/houses/{house_id}/quotes", json=QUOTE | overrides, headers=as_user(installer)
+    )
     assert res.status_code == 201, res.json()
     return res.json()
 
 
 def edit(client, quote_id, installer, **overrides):
-    return client.put(f"/api/quotes/{quote_id}", json=QUOTE | overrides,
-                      headers=as_user(installer))
+    return client.put(f"/api/quotes/{quote_id}", json=QUOTE | overrides, headers=as_user(installer))
 
 
 def withdraw(client, quote_id, user):
@@ -53,13 +53,18 @@ def compare(client, house_id, homeowner) -> list[dict]:
     return res.json()
 
 
-
-
 def test_edit_pending_quote(client, homeowner, installer, house):
     quote = send(client, house["id"], installer)
 
-    res = edit(client, quote["id"], installer, total_price="24000", system_size_kw="8",
-               warranty_years=30, message="")
+    res = edit(
+        client,
+        quote["id"],
+        installer,
+        total_price="24000",
+        system_size_kw="8",
+        warranty_years=30,
+        message="",
+    )
     assert res.status_code == 200, res.json()
     body = res.json()
     assert body["total_price"] == "24000.00"
@@ -99,7 +104,9 @@ def test_edit_missing_quote(client, installer):
     assert withdraw(client, 999999, installer).status_code == 404
 
 
-def test_cannot_edit_or_withdraw_after_decision(client, homeowner, installer, other_installer, house):
+def test_cannot_edit_or_withdraw_after_decision(
+    client, homeowner, installer, other_installer, house
+):
     winner = send(client, house["id"], installer)
     loser = send(client, house["id"], other_installer)
     accept = client.post(f"/api/quotes/{winner['id']}/accept", headers=as_user(homeowner))
@@ -111,8 +118,6 @@ def test_cannot_edit_or_withdraw_after_decision(client, homeowner, installer, ot
     res = withdraw(client, loser["id"], other_installer)
     assert res.status_code == 409
     assert res.json()["detail"] == "Only pending quotes can be withdrawn (this one is declined)"
-
-
 
 
 def test_withdraw_hides_quote_from_homeowner(client, homeowner, installer, other_installer, house):
@@ -131,7 +136,9 @@ def test_withdraw_hides_quote_from_homeowner(client, homeowner, installer, other
     assert [(q["id"], q["status"]) for q in own] == [(mine["id"], "withdrawn")]
 
 
-def test_withdrawn_quote_cannot_be_edited_withdrawn_or_accepted(client, homeowner, installer, house):
+def test_withdrawn_quote_cannot_be_edited_withdrawn_or_accepted(
+    client, homeowner, installer, house
+):
     quote = send(client, house["id"], installer)
     assert withdraw(client, quote["id"], installer).status_code == 200
 
@@ -148,11 +155,12 @@ def test_installer_can_quote_again_after_withdrawing(client, installer, house):
     assert second["status"] == "pending"
 
 
-
-
 def accept(client, quote_id, homeowner, expected_updated_at):
-    return client.post(f"/api/quotes/{quote_id}/accept", headers=as_user(homeowner),
-                       json={"expected_updated_at": expected_updated_at})
+    return client.post(
+        f"/api/quotes/{quote_id}/accept",
+        headers=as_user(homeowner),
+        json={"expected_updated_at": expected_updated_at},
+    )
 
 
 def test_accept_with_current_version(client, homeowner, installer, house):
@@ -196,24 +204,37 @@ def test_accept_rejects_bad_timestamp(client, homeowner, installer, house):
     assert res.json()["errors"][0]["field"] == "expected_updated_at"
 
 
-
-
 @pytest.mark.parametrize("action", ["withdraw", "edit"])
 def test_change_racing_accept_has_one_outcome(engine, action):
     with Session(engine) as s:
-        owner = User(email="race2-owner@example.com", password_hash="x", name="o",
-                     role=UserRole.HOMEOWNER)
-        inst = User(email="race2-inst@example.com", password_hash="x", name="i",
-                    role=UserRole.INSTALLER)
+        owner = User(
+            email="race2-owner@example.com", password_hash="x", name="o", role=UserRole.HOMEOWNER
+        )
+        inst = User(
+            email="race2-inst@example.com", password_hash="x", name="i", role=UserRole.INSTALLER
+        )
         s.add_all([owner, inst])
         s.flush()
-        house = House(owner_id=owner.id, street_address="2 Race St", zip_code="10001",
-                      state="NY", avg_monthly_bill=100, roof_type="flat")
+        house = House(
+            owner_id=owner.id,
+            street_address="2 Race St",
+            zip_code="10001",
+            state="NY",
+            avg_monthly_bill=100,
+            roof_type="flat",
+        )
         s.add(house)
         s.flush()
-        quote = Quote(house_id=house.id, installer_id=inst.id, system_size_kw=5,
-                      total_price=10000, panel_manufacturer="X", panel_count=10,
-                      warranty_years=10, annual_production_kwh=5000)
+        quote = Quote(
+            house_id=house.id,
+            installer_id=inst.id,
+            system_size_kw=5,
+            total_price=10000,
+            panel_manufacturer="X",
+            panel_count=10,
+            warranty_years=10,
+            annual_production_kwh=5000,
+        )
         s.add(quote)
         s.commit()
         owner_id, inst_id, house_id, quote_id = owner.id, inst.id, house.id, quote.id
@@ -242,8 +263,10 @@ def test_change_racing_accept_has_one_outcome(engine, action):
             quote_service.update_quote(s, quote_id, installer, data)
 
     try:
-        threads = [threading.Thread(target=run, args=("accept", accept)),
-                   threading.Thread(target=run, args=("change", change))]
+        threads = [
+            threading.Thread(target=run, args=("accept", accept)),
+            threading.Thread(target=run, args=("change", change)),
+        ]
         for t in threads:
             t.start()
         for t in threads:

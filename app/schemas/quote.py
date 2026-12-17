@@ -17,9 +17,7 @@ class QuoteCreate(BaseModel):
     panel_count: Annotated[int, Field(gt=0, le=10_000)]
     warranty_years: Annotated[int, Field(gt=0, le=100)]
     annual_production_kwh: Annotated[int, Field(gt=0, le=100_000_000)]
-    message: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=2000)] = (
-        None
-    )
+    message: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=2000)] = None
 
     @field_validator("message")
     @classmethod
@@ -50,7 +48,6 @@ class QuoteOut(BaseModel):
 
 
 class InstallerQuoteOut(QuoteOut):
-
     house: HouseSummary
 
 
@@ -62,5 +59,4 @@ class InstallerInfo(BaseModel):
 
 
 class HomeownerQuoteOut(QuoteOut):
-
     installer: InstallerInfo

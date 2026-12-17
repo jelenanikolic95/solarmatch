@@ -21,8 +21,6 @@ def fail(client, times, email=SIGNUP["email"]):
         assert login(client, email, "Wrong#Pass1").status_code == 401
 
 
-
-
 def test_login_locks_after_five_failures(client, account):
     fail(client, 5)
     res = login(client, password="Wrong#Pass1")
@@ -75,8 +73,6 @@ def test_counters_expire(client, account, redis):
 def test_case_and_spaces_do_not_bypass(client, account):
     fail(client, 5)
     assert login(client, " HANNAH@example.com ", "Wrong#Pass1").status_code == 429
-
-
 
 
 def test_register_limit_per_ip(client):

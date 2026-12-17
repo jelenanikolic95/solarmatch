@@ -1,4 +1,3 @@
-
 import json
 import secrets
 from dataclasses import dataclass

@@ -45,7 +45,6 @@ class HouseCreate(BaseModel):
 
 
 class HouseOwnerOut(BaseModel):
-
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -61,7 +60,6 @@ class HouseOwnerOut(BaseModel):
 
 
 class HousePublicOut(BaseModel):
-
     id: int
     zip_code: str
     state: str

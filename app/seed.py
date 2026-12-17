@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -19,13 +18,18 @@ USERS = [
 
 HOUSES = {
     "hannah@example.com": [
-        ("482 Juniper Lane", "92101", "CA", "214.50", RoofType.ASPHALT_SHINGLE,
-         "South-facing roof, no shade after 10am."),
+        (
+            "482 Juniper Lane",
+            "92101",
+            "CA",
+            "214.50",
+            RoofType.ASPHALT_SHINGLE,
+            "South-facing roof, no shade after 10am.",
+        ),
         ("17 Mesa Verde Dr", "85004", "AZ", "289.00", RoofType.TILE, None),
     ],
     "marcus@example.com": [
-        ("903 Live Oak St", "78701", "TX", "176.25", RoofType.METAL,
-         "Roof replaced in 2022."),
+        ("903 Live Oak St", "78701", "TX", "176.25", RoofType.METAL, "Roof replaced in 2022."),
         ("55 Harbor View Rd", "94110", "CA", "142.80", RoofType.FLAT, None),
     ],
 }
@@ -47,9 +51,17 @@ def main() -> None:
             db.add(user)
             db.flush()
             for street, zip_code, state, bill, roof, note in HOUSES.get(email, []):
-                db.add(House(owner_id=user.id, street_address=street, zip_code=zip_code,
-                             state=state, avg_monthly_bill=Decimal(bill), roof_type=roof,
-                             note=note))
+                db.add(
+                    House(
+                        owner_id=user.id,
+                        street_address=street,
+                        zip_code=zip_code,
+                        state=state,
+                        avg_monthly_bill=Decimal(bill),
+                        roof_type=roof,
+                        note=note,
+                    )
+                )
             print(f"added {email} ({role.value})")
         db.commit()
 

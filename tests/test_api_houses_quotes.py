@@ -62,8 +62,6 @@ def create_house(client, owner, **overrides) -> dict:
     return res.json()
 
 
-
-
 def test_requires_user(client):
     assert client.post("/api/houses", json=HOUSE).status_code == 401
 
@@ -78,8 +76,6 @@ def test_homeowner_cannot_browse_or_quote(client, homeowner):
     assert client.get("/api/houses/open", headers=as_user(homeowner)).status_code == 403
     res = client.post(f"/api/houses/{house['id']}/quotes", json=QUOTE, headers=as_user(homeowner))
     assert res.status_code == 403
-
-
 
 
 def test_create_house(client, homeowner):
@@ -128,8 +124,6 @@ def test_my_houses_counts_quotes(client, homeowner, installer):
         client.post(f"/api/houses/{house['id']}/quotes", json=QUOTE, headers=as_user(installer))
     res = client.get("/api/houses/mine", headers=as_user(homeowner))
     assert res.json()[0]["quote_count"] == 2
-
-
 
 
 def test_browse_hides_street_address(client, homeowner, installer):
@@ -191,8 +185,6 @@ def test_closed_house_invisible_to_installer_without_quote(client, db, homeowner
     assert res.status_code == 404
 
 
-
-
 def test_submit_quote(client, homeowner, installer):
     house = create_house(client, homeowner)
     res = client.post(f"/api/houses/{house['id']}/quotes", json=QUOTE, headers=as_user(installer))
@@ -207,8 +199,11 @@ def test_installer_can_submit_multiple_quotes(client, homeowner, installer):
     house = create_house(client, homeowner)
     url = f"/api/houses/{house['id']}/quotes"
     client.post(url, json=QUOTE, headers=as_user(installer))
-    client.post(url, json=QUOTE | {"system_size_kw": "9", "total_price": "24300"},
-                headers=as_user(installer))
+    client.post(
+        url,
+        json=QUOTE | {"system_size_kw": "9", "total_price": "24300"},
+        headers=as_user(installer),
+    )
     mine = client.get("/api/quotes/mine", headers=as_user(installer)).json()
     assert len(mine) == 2
     assert {q["price_per_watt"] for q in mine} == {"2.80", "2.70"}
@@ -261,8 +256,14 @@ def test_installer_sees_only_own_quotes(client, homeowner, installer, other_inst
 
 
 def test_money_is_exact(db, homeowner, installer):
-    house = House(owner_id=homeowner.id, street_address="x", zip_code="12345", state="NY",
-                  avg_monthly_bill=Decimal("0.10") + Decimal("0.20"), roof_type=RoofType.FLAT)
+    house = House(
+        owner_id=homeowner.id,
+        street_address="x",
+        zip_code="12345",
+        state="NY",
+        avg_monthly_bill=Decimal("0.10") + Decimal("0.20"),
+        roof_type=RoofType.FLAT,
+    )
     db.add(house)
     db.flush()
     db.refresh(house)
@@ -285,8 +286,13 @@ def test_friendly_validation_messages(client, homeowner, field, value, message):
 def test_missing_field_message(client, homeowner, installer):
     house = create_house(client, homeowner)
     body = {k: v for k, v in QUOTE.items() if k != "panel_count"}
-    res = client.post(f"/api/houses/{house['id']}/quotes", json=body | {"warranty_years": 2.5},
-                      headers=as_user(installer))
+    res = client.post(
+        f"/api/houses/{house['id']}/quotes",
+        json=body | {"warranty_years": 2.5},
+        headers=as_user(installer),
+    )
     errors = {e["field"]: e["message"] for e in res.json()["errors"]}
-    assert errors == {"panel_count": "This field is required",
-                      "warranty_years": "Must be a whole number"}
+    assert errors == {
+        "panel_count": "This field is required",
+        "warranty_years": "Must be a whole number",
+    }

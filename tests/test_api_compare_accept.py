@@ -21,8 +21,9 @@ def installers(db):
 
 
 def send(client, house_id, installer, **overrides) -> dict:
-    res = client.post(f"/api/houses/{house_id}/quotes", json=QUOTE | overrides,
-                      headers=as_user(installer))
+    res = client.post(
+        f"/api/houses/{house_id}/quotes", json=QUOTE | overrides, headers=as_user(installer)
+    )
     assert res.status_code == 201, res.json()
     return res.json()
 
@@ -32,17 +33,21 @@ def house_with_quotes(client, homeowner, installers):
     house = create_house(client, homeowner)
     a, b, c = installers
     q = {
-        "a": send(client, house["id"], a, total_price="21000", system_size_kw="7.5", warranty_years=25),
-        "b": send(client, house["id"], b, total_price="18000", system_size_kw="6", warranty_years=10),
-        "c": send(client, house["id"], c, total_price="26000", system_size_kw="10", warranty_years=30),
+        "a": send(
+            client, house["id"], a, total_price="21000", system_size_kw="7.5", warranty_years=25
+        ),
+        "b": send(
+            client, house["id"], b, total_price="18000", system_size_kw="6", warranty_years=10
+        ),
+        "c": send(
+            client, house["id"], c, total_price="26000", system_size_kw="10", warranty_years=30
+        ),
     }
     return house, q
 
 
 def ids(res) -> list[int]:
     return [q["id"] for q in res.json()]
-
-
 
 
 @pytest.mark.parametrize(
@@ -71,8 +76,9 @@ def test_compare_includes_installer_and_price_per_watt(client, homeowner, house_
 
 def test_compare_rejects_unknown_sort(client, homeowner, house_with_quotes):
     house, _ = house_with_quotes
-    res = client.get(f"/api/houses/{house['id']}/quotes", params={"sort": "cheapest"},
-                     headers=as_user(homeowner))
+    res = client.get(
+        f"/api/houses/{house['id']}/quotes", params={"sort": "cheapest"}, headers=as_user(homeowner)
+    )
     assert res.status_code == 422
 
 
@@ -106,14 +112,14 @@ def test_owner_house_detail(client, homeowner, house_with_quotes):
     assert res["quote_count"] == 3
 
 
-
-
 def statuses(client, homeowner, house_id) -> dict[int, str]:
     res = client.get(f"/api/houses/{house_id}/quotes", headers=as_user(homeowner))
     return {x["id"]: x["status"] for x in res.json()}
 
 
-def test_accept_closes_project_and_declines_others(client, homeowner, installers, house_with_quotes):
+def test_accept_closes_project_and_declines_others(
+    client, homeowner, installers, house_with_quotes
+):
     house, q = house_with_quotes
     res = client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(homeowner))
     assert res.status_code == 200
@@ -162,10 +168,14 @@ def test_cannot_accept_withdrawn_quote(client, db, homeowner, house_with_quotes)
     assert res.json()["detail"] == "Only pending quotes can be accepted (this one is withdrawn)"
 
 
-def test_closed_project_takes_no_new_quotes_after_accept(client, homeowner, installers, house_with_quotes):
+def test_closed_project_takes_no_new_quotes_after_accept(
+    client, homeowner, installers, house_with_quotes
+):
     house, q = house_with_quotes
     client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(homeowner))
-    res = client.post(f"/api/houses/{house['id']}/quotes", json=QUOTE, headers=as_user(installers[1]))
+    res = client.post(
+        f"/api/houses/{house['id']}/quotes", json=QUOTE, headers=as_user(installers[1])
+    )
     assert res.status_code == 409
 
 
@@ -181,31 +191,55 @@ def test_accepted_installer_now_sees_address(client, homeowner, installers, hous
 def test_only_owner_can_accept(client, db, installers, house_with_quotes):
     _, q = house_with_quotes
     stranger = make_user(db, "stranger@example.com", UserRole.HOMEOWNER)
-    assert client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(stranger)).status_code == 404
-    assert client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(installers[0])).status_code == 403
+    assert (
+        client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(stranger)).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            f"/api/quotes/{q['a']['id']}/accept", headers=as_user(installers[0])
+        ).status_code
+        == 403
+    )
 
 
 def test_accept_missing_quote(client, homeowner):
     assert client.post("/api/quotes/999999/accept", headers=as_user(homeowner)).status_code == 404
 
 
-
-
 def test_concurrent_accepts_produce_one_winner(engine):
     with Session(engine) as s:
-        owner = User(email="race-owner@example.com", password_hash="x", name="o",
-                     role=UserRole.HOMEOWNER)
-        inst = User(email="race-inst@example.com", password_hash="x", name="i",
-                    role=UserRole.INSTALLER)
+        owner = User(
+            email="race-owner@example.com", password_hash="x", name="o", role=UserRole.HOMEOWNER
+        )
+        inst = User(
+            email="race-inst@example.com", password_hash="x", name="i", role=UserRole.INSTALLER
+        )
         s.add_all([owner, inst])
         s.flush()
-        house = House(owner_id=owner.id, street_address="1 Race St", zip_code="10001",
-                      state="NY", avg_monthly_bill=100, roof_type="flat")
+        house = House(
+            owner_id=owner.id,
+            street_address="1 Race St",
+            zip_code="10001",
+            state="NY",
+            avg_monthly_bill=100,
+            roof_type="flat",
+        )
         s.add(house)
         s.flush()
-        quotes = [Quote(house_id=house.id, installer_id=inst.id, system_size_kw=5,
-                        total_price=10000 + i, panel_manufacturer="X", panel_count=10,
-                        warranty_years=10, annual_production_kwh=5000) for i in range(5)]
+        quotes = [
+            Quote(
+                house_id=house.id,
+                installer_id=inst.id,
+                system_size_kw=5,
+                total_price=10000 + i,
+                panel_manufacturer="X",
+                panel_count=10,
+                warranty_years=10,
+                annual_production_kwh=5000,
+            )
+            for i in range(5)
+        ]
         s.add_all(quotes)
         s.commit()
         owner_id, house_id, quote_ids = owner.id, house.id, [q.id for q in quotes]
