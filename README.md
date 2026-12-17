@@ -3,12 +3,27 @@
 FastAPI backend for SolarMatch, a marketplace where homeowners get and compare solar installation quotes.
 The frontend (Vue 3) lives in a separate repo: `solarmatch-frontend`.
 
-## Getting started
+## Run everything in Docker
+
+Database, backend and frontend with one command. The frontend repo must be cloned next to this one
+(`../SolarMatch-frontend`; another location: `FRONTEND_DIR=/path/to/it`).
+
+```bash
+docker compose up --build
+```
+
+- App: http://localhost:3000 (another port: `FRONTEND_PORT=3001 docker compose up --build`)
+- API docs: http://localhost:3000/docs
+- On start the backend runs the migrations and adds the demo users and houses.
+- After changing code, run `docker compose up --build` again. Stop with `docker compose down`
+  (the data stays; `docker compose down -v` also deletes the database).
+
+## Getting started (local development)
 
 ```bash
 uv sync
 cp .env.example .env
-docker compose up -d --wait   # PostgreSQL 17 on port 5432
+docker compose up -d --wait db   # only PostgreSQL 17, on port 5432
 uv run alembic upgrade head   # create the tables
 uv run python -m app.seed     # demo users and houses (safe to re-run)
 uv run uvicorn app.main:app --reload
