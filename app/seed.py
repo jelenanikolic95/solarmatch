@@ -1,17 +1,14 @@
-"""Demo data for development: uv run python -m app.seed
-
-Safe to run more than once: users that already exist are skipped.
-"""
 
 from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models import House, RoofType, User, UserRole
 
-# There are no passwords yet (login comes later), so this hash matches no password.
-NO_LOGIN = "!dev-no-login"
+DEMO_PASSWORD = "Solar2026!"
+OLD_PLACEHOLDER = "!dev-no-login"
 
 USERS = [
     ("hannah@example.com", "Hannah Rivera", UserRole.HOMEOWNER),
@@ -35,12 +32,18 @@ HOUSES = {
 
 
 def main() -> None:
+    password_hash = hash_password(DEMO_PASSWORD)
     with SessionLocal() as db:
         for email, name, role in USERS:
-            if db.scalar(select(User).where(User.email == email)):
-                print(f"skip  {email} (already exists)")
+            existing = db.scalar(select(User).where(User.email == email))
+            if existing:
+                if existing.password_hash == OLD_PLACEHOLDER:
+                    existing.password_hash = password_hash
+                    print(f"pass  {email} (demo password set)")
+                else:
+                    print(f"skip  {email} (already exists)")
                 continue
-            user = User(email=email, name=name, role=role, password_hash=NO_LOGIN)
+            user = User(email=email, name=name, role=role, password_hash=password_hash)
             db.add(user)
             db.flush()
             for street, zip_code, state, bill, roof, note in HOUSES.get(email, []):
