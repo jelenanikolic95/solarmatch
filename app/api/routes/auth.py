@@ -7,11 +7,16 @@ from app.models import User
 from app.schemas.auth import LoginIn, RegisterIn
 from app.schemas.user import UserOut
 from app.services import auth as auth_service
-from app.services import sessions
+from app.services import rate_limit, sessions
+from app.services.auth import InvalidCredentials
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 REFRESH_PATH = f"{settings.api_prefix}/auth"
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
 
 
 def set_session_cookies(response: Response, pair: sessions.TokenPair) -> None:
@@ -33,17 +38,36 @@ def clear_session_cookies(response: Response) -> None:
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def register(data: RegisterIn, response: Response, db: DbSession, r: RedisClient) -> User:
-    """Create an account and log in."""
+def register(
+    data: RegisterIn, request: Request, response: Response, db: DbSession, r: RedisClient
+) -> User:
+    """Create an account and log in. At most 10 attempts per IP per hour."""
+    counters = rate_limit.register_counters(client_ip(request))
+    rate_limit.ensure_allowed(r, counters, "sign-up attempts")
+    rate_limit.record(r, counters)
     user = auth_service.register(db, data)
     set_session_cookies(response, sessions.create(r, user.id))
     return user
 
 
 @router.post("/login", response_model=UserOut)
-def login(data: LoginIn, response: Response, db: DbSession, r: RedisClient) -> User:
-    """Log in. Ends the user's previous session, if any."""
-    user = auth_service.authenticate(db, data)
+def login(
+    data: LoginIn, request: Request, response: Response, db: DbSession, r: RedisClient
+) -> User:
+    """Log in. Ends the user's previous session, if any.
+
+    After 5 wrong passwords for one email from one IP, login is refused for 15 minutes
+    (also: 20 per email from anywhere, 20 per IP for any email).
+    """
+    counters = rate_limit.login_counters(data.email, client_ip(request))
+    # Checked before the password: a locked account doesn't get another guess.
+    rate_limit.ensure_allowed(r, counters, "failed login attempts")
+    try:
+        user = auth_service.authenticate(db, data)
+    except InvalidCredentials:
+        rate_limit.record(r, counters)
+        raise
+    rate_limit.clear(r, counters[0][0])
     set_session_cookies(response, sessions.create(r, user.id))
     return user
 

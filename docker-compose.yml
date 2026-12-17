@@ -49,6 +49,9 @@ services:
       DEBUG: "true"
       # The app is served over plain http://localhost here. Behind HTTPS, set this to "true".
       COOKIE_SECURE: "false"
+      # Trust X-Forwarded-For from any address: only nginx can reach the backend (its port
+      # isn't published), and nginx sets the header to the real client address.
+      FORWARDED_ALLOW_IPS: "*"
     depends_on:
       db:
         condition: service_healthy
