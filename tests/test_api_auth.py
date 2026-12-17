@@ -7,18 +7,7 @@ from app.core.redis import get_redis
 from app.main import app
 from app.models import User, UserRole
 from app.services import sessions
-
-PASSWORD = "Sunny#Roof1"
-SIGNUP = {"name": "Hannah Rivera", "email": "hannah@example.com", "password": PASSWORD,
-          "role": "homeowner"}
-
-
-def register(client, **overrides):
-    return client.post("/api/auth/register", json=SIGNUP | overrides)
-
-
-def login(client, email=SIGNUP["email"], password=PASSWORD):
-    return client.post("/api/auth/login", json={"email": email, "password": password})
+from tests.support import PASSWORD, login, register
 
 
 def set_cookies(res) -> dict[str, str]:
@@ -61,7 +50,9 @@ def test_session_cookies_are_protected(client):
     for c in (access, refresh):
         assert "httponly" in c and "samesite=lax" in c
     assert "path=/api;" in access and f"max-age={settings.access_token_ttl_seconds}" in access
-    assert "path=/api/auth" in refresh and f"max-age={settings.refresh_token_ttl_seconds}" in refresh
+    assert (
+        "path=/api/auth" in refresh and f"max-age={settings.refresh_token_ttl_seconds}" in refresh
+    )
 
 
 def test_cookies_are_secure_when_configured(client, monkeypatch):
@@ -74,8 +65,10 @@ def test_register_duplicate_email(client):
     register(client)
     res = register(client, email="HANNAH@example.com", name="Someone else")
     assert res.status_code == 409
-    assert res.json() == {"detail": "An account with this email already exists",
-                          "code": "email_taken"}
+    assert res.json() == {
+        "detail": "An account with this email already exists",
+        "code": "email_taken",
+    }
 
 
 @pytest.mark.parametrize(
@@ -86,7 +79,10 @@ def test_register_duplicate_email(client):
         ("lowercase1!", "Password needs an uppercase letter"),
         ("NoSymbol123", "Password needs a symbol, e.g. ! ? # @"),
         ("Spaces 1 2", "Password needs a symbol, e.g. ! ? # @"),
-        ("short", "Password needs at least 7 characters, an uppercase letter, a symbol, e.g. ! ? # @"),
+        (
+            "short",
+            "Password needs at least 7 characters, an uppercase letter, a symbol, e.g. ! ? # @",
+        ),
         ("A!" + "x" * 71, "Password must be at most 72 characters"),
     ],
 )
@@ -102,9 +98,10 @@ def test_register_accepts_good_passwords(client, password):
 
 
 def test_register_validates_fields(client):
-    res = client.post("/api/auth/register",
-                      json={"name": " ", "email": "not-an-email", "password": PASSWORD,
-                            "role": "admin"})
+    res = client.post(
+        "/api/auth/register",
+        json={"name": " ", "email": "not-an-email", "password": PASSWORD, "role": "admin"},
+    )
     assert res.status_code == 422
     errors = field_errors(res)
     assert errors["name"] == "This field is required"
@@ -129,8 +126,9 @@ def test_login(client, account):
     assert client.get("/api/me").status_code == 200
 
 
-@pytest.mark.parametrize("email, password", [("hannah@example.com", "Wrong#Pass1"),
-                                             ("nobody@example.com", PASSWORD)])
+@pytest.mark.parametrize(
+    "email, password", [("hannah@example.com", "Wrong#Pass1"), ("nobody@example.com", PASSWORD)]
+)
 def test_login_failure_does_not_say_which_part_was_wrong(client, account, email, password):
     res = login(client, email, password)
     assert res.status_code == 401
@@ -139,8 +137,14 @@ def test_login_failure_does_not_say_which_part_was_wrong(client, account, email,
 
 
 def test_account_without_password_cannot_log_in(client, db):
-    db.add(User(email="old@example.com", name="Old", role=UserRole.HOMEOWNER,
-                password_hash="!dev-no-login"))
+    db.add(
+        User(
+            email="old@example.com",
+            name="Old",
+            role=UserRole.HOMEOWNER,
+            password_hash="!dev-no-login",
+        )
+    )
     db.flush()
     assert login(client, "old@example.com", "!dev-no-login").status_code == 401
 
@@ -243,8 +247,10 @@ def test_logout(client, account, redis):
     res = client.post("/api/auth/logout")
     assert res.status_code == 204
     assert all("max-age=0" in c.lower() for c in set_cookies(res).values())
-    assert redis.exists(f"sm:access:{access}", f"sm:refresh:{refresh}",
-                        f"sm:user:{account['id']}") == 0
+    assert (
+        redis.exists(f"sm:access:{access}", f"sm:refresh:{refresh}", f"sm:user:{account['id']}")
+        == 0
+    )
     assert client.get("/api/me", headers={"Authorization": f"Bearer {access}"}).status_code == 401
 
 

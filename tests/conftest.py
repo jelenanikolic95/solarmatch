@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from alembic import command
@@ -9,6 +10,11 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.models import User, UserRole
+from tests.support import make_user
+
+if TYPE_CHECKING:
+    from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -64,3 +70,26 @@ def client(db: Session, redis: Redis, monkeypatch: pytest.MonkeyPatch) -> Iterat
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+# ---------- users (made straight in the database; send requests with as_user) ----------
+
+
+@pytest.fixture
+def homeowner(db: Session) -> User:
+    return make_user(db, "home@example.com", UserRole.HOMEOWNER)
+
+
+@pytest.fixture
+def other_homeowner(db: Session) -> User:
+    return make_user(db, "other-home@example.com", UserRole.HOMEOWNER)
+
+
+@pytest.fixture
+def installer(db: Session) -> User:
+    return make_user(db, "installer@example.com", UserRole.INSTALLER)
+
+
+@pytest.fixture
+def other_installer(db: Session) -> User:
+    return make_user(db, "other-installer@example.com", UserRole.INSTALLER)

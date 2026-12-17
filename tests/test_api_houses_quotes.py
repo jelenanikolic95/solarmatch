@@ -1,66 +1,9 @@
 from decimal import Decimal
 
 import pytest
-from sqlalchemy.orm import Session
 
-from app.models import House, HouseStatus, Quote, QuoteStatus, RoofType, User, UserRole
-from tests import support
-
-HOUSE = {
-    "street_address": "482 Juniper Lane",
-    "zip_code": "92101",
-    "state": "ca",
-    "avg_monthly_bill": "214.50",
-    "roof_type": "asphalt_shingle",
-    "note": "South-facing roof",
-}
-
-QUOTE = {
-    "system_size_kw": "7.5",
-    "total_price": "21000",
-    "panel_manufacturer": "SunPower",
-    "panel_count": 18,
-    "warranty_years": 25,
-    "annual_production_kwh": 10500,
-    "message": "Can start next month",
-}
-
-
-def make_user(db: Session, email: str, role: UserRole) -> User:
-    user = User(email=email, password_hash="x", name=email, role=role)
-    db.add(user)
-    db.flush()
-    return user
-
-
-as_user = support.as_user
-
-
-@pytest.fixture
-def homeowner(db):
-    return make_user(db, "home@example.com", UserRole.HOMEOWNER)
-
-
-@pytest.fixture
-def other_homeowner(db):
-    return make_user(db, "other-home@example.com", UserRole.HOMEOWNER)
-
-
-@pytest.fixture
-def installer(db):
-    return make_user(db, "installer@example.com", UserRole.INSTALLER)
-
-
-@pytest.fixture
-def other_installer(db):
-    return make_user(db, "other-installer@example.com", UserRole.INSTALLER)
-
-
-def create_house(client, owner, **overrides) -> dict:
-    res = client.post("/api/houses", json=HOUSE | overrides, headers=as_user(owner))
-    assert res.status_code == 201, res.json()
-    return res.json()
-
+from app.models import House, HouseStatus, Quote, QuoteStatus, RoofType
+from tests.support import HOUSE, QUOTE, as_user, create_house
 
 # ---------- authentication and roles ----------
 
@@ -212,8 +155,11 @@ def test_installer_can_submit_multiple_quotes(client, homeowner, installer):
     house = create_house(client, homeowner)
     url = f"/api/houses/{house['id']}/quotes"
     client.post(url, json=QUOTE, headers=as_user(installer))
-    client.post(url, json=QUOTE | {"system_size_kw": "9", "total_price": "24300"},
-                headers=as_user(installer))
+    client.post(
+        url,
+        json=QUOTE | {"system_size_kw": "9", "total_price": "24300"},
+        headers=as_user(installer),
+    )
     mine = client.get("/api/quotes/mine", headers=as_user(installer)).json()
     assert len(mine) == 2
     assert {q["price_per_watt"] for q in mine} == {"2.80", "2.70"}
@@ -266,8 +212,14 @@ def test_installer_sees_only_own_quotes(client, homeowner, installer, other_inst
 
 
 def test_money_is_exact(db, homeowner, installer):
-    house = House(owner_id=homeowner.id, street_address="x", zip_code="12345", state="NY",
-                  avg_monthly_bill=Decimal("0.10") + Decimal("0.20"), roof_type=RoofType.FLAT)
+    house = House(
+        owner_id=homeowner.id,
+        street_address="x",
+        zip_code="12345",
+        state="NY",
+        avg_monthly_bill=Decimal("0.10") + Decimal("0.20"),
+        roof_type=RoofType.FLAT,
+    )
     db.add(house)
     db.flush()
     db.refresh(house)
@@ -290,8 +242,13 @@ def test_friendly_validation_messages(client, homeowner, field, value, message):
 def test_missing_field_message(client, homeowner, installer):
     house = create_house(client, homeowner)
     body = {k: v for k, v in QUOTE.items() if k != "panel_count"}
-    res = client.post(f"/api/houses/{house['id']}/quotes", json=body | {"warranty_years": 2.5},
-                      headers=as_user(installer))
+    res = client.post(
+        f"/api/houses/{house['id']}/quotes",
+        json=body | {"warranty_years": 2.5},
+        headers=as_user(installer),
+    )
     errors = {e["field"]: e["message"] for e in res.json()["errors"]}
-    assert errors == {"panel_count": "This field is required",
-                      "warranty_years": "Must be a whole number"}
+    assert errors == {
+        "panel_count": "This field is required",
+        "warranty_years": "Must be a whole number",
+    }
