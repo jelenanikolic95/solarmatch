@@ -46,14 +46,57 @@ seed) use the password `Solar2026!`, e.g. `hannah@example.com` or `sales@sunrise
 - `npm run build`: type-check + production build into `dist/`
 - `npm run lint`: oxlint + ESLint
 - `npm run format`: Prettier
+- `npm run gen:api`: regenerate `src/types/schema.ts` from the backend's OpenAPI schema
+  (backend running on :8000; or from a file: `API_SCHEMA=openapi.json npm run gen:api`)
+
+## API types
+
+`src/types/schema.ts` is **generated** from the backend, so never edit it by hand.
+`src/types/api.ts` gives its types short names (`OwnerHouse`, `Quote`…) and defines the form
+types (`HouseFormData`…), whose empty values (`''`, `null`) differ from what the API accepts.
+Each form type is checked against the API: if the backend adds, renames or removes a field,
+`npm run build` fails at that form until it is updated.
+
+## How to add…
+
+### A field
+
+1. Add it in the backend (see the backend README) and run `npm run gen:api`.
+2. `npm run build` now fails at the form types in `src/types/api.ts` that miss it: add it
+   there, and to the form's empty values (e.g. `emptyForm()` in `QuoteForm.vue`).
+3. Add the input to the form (`NewHouseView.vue`, `QuoteForm.vue`, `RegisterView.vue`),
+   copying a neighbouring `.field` block. Errors from the backend show up by themselves
+   under `errors.<field>`.
+4. Show it where it is read (e.g. `QuoteCard.vue`, `QuoteCompareTable.vue`).
+
+### A page
+
+1. If it needs data the app doesn't load yet, add the call in `src/api/endpoints.ts`.
+2. Create `src/views/<Name>View.vue`. Start from a similar page, and keep it short by putting
+   larger parts in `src/components/`.
+3. Add the route in `src/router/index.ts`, with `meta.role` (`homeowner` / `installer`) if only
+   that role may open it, and `meta.title` for the browser tab.
+4. Link to it from `src/components/AppHeader.vue` if it belongs in the menu.
+5. Add a line to the Pages table above.
+
+### Building blocks
+
+- `useFormSubmit()` (`src/composables/`): errors per field, the form message and the
+  "saving" flag for any form that sends data.
+- `BaseDialog`: a modal with a title and buttons (see `WithdrawQuoteDialog.vue`).
+- `PasswordInput`: a password field with Show/Hide.
+- `AuthCard`: the frame of the login and sign-up pages.
+- Global CSS classes in `src/assets/main.css`: `.card`, `.btn-*`, `.field`, `.input`,
+  `.alert-*`, `.badge-*`, `.form-actions`, `.back-link`, `.sr-only`…
 
 ## Structure
 
 ```
 src/
   api/        # HTTP client (client.ts) and backend calls (endpoints.ts)
-  types/      # TypeScript types for the API
-  lib/        # formatting (money, dates), list of US states
+  types/      # API types: schema.ts (generated) and api.ts (short names, form types)
+  composables/ # reusable logic (useFormSubmit)
+  lib/        # formatting (money, dates), list of US states, quote sort options
   stores/     # Pinia stores
   router/     # Vue Router routes
   views/      # pages (routes)
