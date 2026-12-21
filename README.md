@@ -1,12 +1,11 @@
 # SolarMatch
 
 FastAPI backend for SolarMatch, a marketplace where homeowners get and compare solar installation quotes.
-The frontend (Vue 3) lives in a separate repo: `solarmatch-frontend`.
+The frontend (Vue 3) is in [`frontend/`](frontend/README.md).
 
 ## Run everything in Docker
 
-Database, backend and frontend with one command. The frontend repo must be cloned next to this one
-(`../SolarMatch-frontend`; another location: `FRONTEND_DIR=/path/to/it`).
+Database, backend and frontend with one command:
 
 ```bash
 docker compose up --build
