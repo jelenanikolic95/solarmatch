@@ -8,6 +8,7 @@ The frontend (Vue 3) is in [`frontend/`](frontend/README.md).
 Database, backend and frontend with one command:
 
 ```bash
+cp .env.example .env   # once; then fill in every value
 docker compose up --build
 ```
 
@@ -22,7 +23,7 @@ docker compose up --build
 
 ```bash
 uv sync
-cp .env.example .env
+cp .env.example .env   # then fill in every value; ask a teammate for them
 docker compose up -d --wait db redis   # PostgreSQL 17 on 5432, Redis on 6380
 uv run alembic upgrade head   # create the tables
 uv run python -m app.seed     # demo users and houses, password Solar2026! (safe to re-run)
