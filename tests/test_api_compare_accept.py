@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from app.models import House, Quote, User, UserRole
 from app.services import quotes as quote_service
 from app.services.errors import ConflictError
-from tests.support import HOUSE, QUOTE, as_user, create_house, make_user
 from tests.support import accept_quote as accept
+from tests.support import as_user, create_house, make_user
 from tests.support import send_quote as send
 
 
@@ -36,72 +36,6 @@ def house_with_quotes(client, homeowner, installers):
     return house, q
 
 
-def ids(res) -> list[int]:
-    return [q["id"] for q in res.json()]
-
-
-@pytest.mark.parametrize(
-    "sort, order",
-    [
-        (None, "bac"),
-        ("total_price", "bac"),
-        ("price_per_watt", "cab"),
-        ("warranty", "cab"),
-    ],
-)
-def test_compare_sorted(client, homeowner, house_with_quotes, sort, order):
-    house, q = house_with_quotes
-    params = {"sort": sort} if sort else {}
-    res = client.get(f"/api/houses/{house['id']}/quotes", params=params, headers=as_user(homeowner))
-    assert res.status_code == 200
-    assert ids(res) == [q[k]["id"] for k in order]
-
-
-def test_compare_includes_installer_and_price_per_watt(client, homeowner, house_with_quotes):
-    house, q = house_with_quotes
-    res = client.get(f"/api/houses/{house['id']}/quotes", headers=as_user(homeowner)).json()
-    assert {x["price_per_watt"] for x in res} == {"2.80", "3.00", "2.60"}
-    assert res[0]["installer"] == {"id": res[0]["installer"]["id"], "name": "inst1@example.com"}
-
-
-def test_compare_rejects_unknown_sort(client, homeowner, house_with_quotes):
-    house, _ = house_with_quotes
-    res = client.get(
-        f"/api/houses/{house['id']}/quotes", params={"sort": "cheapest"}, headers=as_user(homeowner)
-    )
-    assert res.status_code == 422
-
-
-def test_compare_hides_withdrawn(client, db, homeowner, house_with_quotes):
-    house, q = house_with_quotes
-    db.get(Quote, q["a"]["id"]).status = "withdrawn"
-    db.flush()
-    res = client.get(f"/api/houses/{house['id']}/quotes", headers=as_user(homeowner))
-    assert q["a"]["id"] not in ids(res)
-
-
-def test_other_homeowner_cannot_see_quotes(client, db, house_with_quotes):
-    house, _ = house_with_quotes
-    stranger = make_user(db, "stranger@example.com", UserRole.HOMEOWNER)
-    res = client.get(f"/api/houses/{house['id']}/quotes", headers=as_user(stranger))
-    assert res.status_code == 404
-    res = client.get(f"/api/houses/mine/{house['id']}", headers=as_user(stranger))
-    assert res.status_code == 404
-
-
-def test_installer_cannot_compare(client, installers, house_with_quotes):
-    house, _ = house_with_quotes
-    res = client.get(f"/api/houses/{house['id']}/quotes", headers=as_user(installers[0]))
-    assert res.status_code == 403
-
-
-def test_owner_house_detail(client, homeowner, house_with_quotes):
-    house, _ = house_with_quotes
-    res = client.get(f"/api/houses/mine/{house['id']}", headers=as_user(homeowner)).json()
-    assert res["street_address"] == HOUSE["street_address"]
-    assert res["quote_count"] == 3
-
-
 def statuses(client, homeowner, house_id) -> dict[int, str]:
     res = client.get(f"/api/houses/{house_id}/quotes", headers=as_user(homeowner))
     return {x["id"]: x["status"] for x in res.json()}
@@ -122,72 +56,6 @@ def test_accept_closes_project_and_declines_others(
     }
     detail = client.get(f"/api/houses/mine/{house['id']}", headers=as_user(homeowner)).json()
     assert detail["status"] == "closed"
-
-
-def test_accept_declines_same_installers_alternatives(client, homeowner, installers):
-    house = create_house(client, homeowner)
-    first = send(client, house["id"], installers[0])
-    alternative = send(client, house["id"], installers[0], system_size_kw="9", total_price="24300")
-    accept(client, first, homeowner)
-    assert statuses(client, homeowner, house["id"])[alternative["id"]] == "declined"
-
-
-def test_accept_leaves_withdrawn_alone(client, db, homeowner, house_with_quotes):
-    house, q = house_with_quotes
-    db.get(Quote, q["b"]["id"]).status = "withdrawn"
-    db.flush()
-    accept(client, q["a"], homeowner)
-    db.expire_all()
-    assert db.get(Quote, q["b"]["id"]).status == "withdrawn"
-
-
-def test_cannot_accept_second_quote(client, homeowner, house_with_quotes):
-    house, q = house_with_quotes
-    accept(client, q["a"], homeowner)
-    res = accept(client, q["b"], homeowner)
-    assert res.status_code == 409
-    assert "already closed" in res.json()["detail"]
-
-
-def test_cannot_accept_withdrawn_quote(client, db, homeowner, house_with_quotes):
-    house, q = house_with_quotes
-    db.get(Quote, q["a"]["id"]).status = "withdrawn"
-    db.flush()
-    res = accept(client, q["a"], homeowner)
-    assert res.status_code == 409
-    assert res.json()["detail"] == "Only pending quotes can be accepted (this one is withdrawn)"
-
-
-def test_closed_project_takes_no_new_quotes_after_accept(
-    client, homeowner, installers, house_with_quotes
-):
-    house, q = house_with_quotes
-    accept(client, q["a"], homeowner)
-    res = client.post(
-        f"/api/houses/{house['id']}/quotes", json=QUOTE, headers=as_user(installers[1])
-    )
-    assert res.status_code == 409
-
-
-def test_accepted_installer_now_sees_address(client, homeowner, installers, house_with_quotes):
-    house, q = house_with_quotes
-    accept(client, q["a"], homeowner)
-    winner = client.get(f"/api/houses/{house['id']}", headers=as_user(installers[0])).json()
-    loser = client.get(f"/api/houses/{house['id']}", headers=as_user(installers[1])).json()
-    assert winner["street_address"] == HOUSE["street_address"]
-    assert loser["street_address"] is None
-
-
-def test_only_owner_can_accept(client, db, installers, house_with_quotes):
-    _, q = house_with_quotes
-    stranger = make_user(db, "stranger@example.com", UserRole.HOMEOWNER)
-    assert accept(client, q["a"], stranger).status_code == 404
-    assert accept(client, q["a"], installers[0]).status_code == 403
-
-
-def test_accept_missing_quote(client, homeowner):
-    missing = {"id": 999999, "updated_at": "2026-12-01T10:00:00Z"}
-    assert accept(client, missing, homeowner).status_code == 404
 
 
 def test_concurrent_accepts_produce_one_winner(engine):

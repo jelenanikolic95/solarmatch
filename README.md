@@ -103,6 +103,17 @@ session can be ended at once by deleting its keys. Details in `app/services/sess
 uv run pytest
 ```
 
+A few tests for the tricky cases, against the real database:
+
+- two accepts at the same moment: exactly one wins (`test_concurrent_accepts_produce_one_winner`);
+- an edit or withdraw racing an accept: one clean outcome (`test_change_racing_accept_has_one_outcome`);
+- a quote changed since the homeowner saw it can't be accepted
+  (`test_accept_refused_if_quote_changed_since_seen`);
+- accepting closes the project and declines the other quotes
+  (`test_accept_closes_project_and_declines_others`);
+- only the accepted installer sees the street address
+  (`test_address_revealed_only_to_accepted_installer`).
+
 Shared sample data and helpers (`HOUSE`, `QUOTE`, `make_user`, `as_user`, `create_house`,
 `send_quote`…) are in `tests/support.py`; fixtures (`client`, `db`, `redis`, `homeowner`,
 `installer`…) in `tests/conftest.py`. A new test file should import from there, not from

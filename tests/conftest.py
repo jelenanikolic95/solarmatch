@@ -74,11 +74,6 @@ def homeowner(db: Session) -> User:
 
 
 @pytest.fixture
-def other_homeowner(db: Session) -> User:
-    return make_user(db, "other-home@example.com", UserRole.HOMEOWNER)
-
-
-@pytest.fixture
 def installer(db: Session) -> User:
     return make_user(db, "installer@example.com", UserRole.INSTALLER)
 

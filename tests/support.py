@@ -8,14 +8,6 @@ from app.services import sessions
 TEST_REDIS = Redis.from_url(settings.test_redis_url, decode_responses=True)
 
 
-PASSWORD = "Sunny#Roof1"
-SIGNUP = {
-    "name": "Hannah Rivera",
-    "email": "hannah@example.com",
-    "password": PASSWORD,
-    "role": "homeowner",
-}
-
 HOUSE = {
     "street_address": "482 Juniper Lane",
     "zip_code": "92101",
@@ -46,14 +38,6 @@ def make_user(db: Session, email: str, role: UserRole) -> User:
 def as_user(user: User) -> dict[str, str]:
     pair = sessions._issue(TEST_REDIS, user.id)
     return {"Authorization": f"Bearer {pair.access}"}
-
-
-def register(client, **overrides):
-    return client.post("/api/auth/register", json=SIGNUP | overrides)
-
-
-def login(client, email=SIGNUP["email"], password=PASSWORD):
-    return client.post("/api/auth/login", json={"email": email, "password": password})
 
 
 def create_house(client, owner: User, **overrides) -> dict:
