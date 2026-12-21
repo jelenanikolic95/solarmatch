@@ -199,7 +199,7 @@ async function save() {
       {{ formError }}
     </p>
     <p
-      v-if="success && !saving"
+      v-if="success && !saving && !formError"
       class="alert alert-success"
       role="status"
       style="margin-top: 1.25rem"

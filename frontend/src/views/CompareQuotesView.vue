@@ -21,6 +21,7 @@ const sort = ref<QuoteSort>(isQuoteSort(route.query.sort) ? route.query.sort : '
 const house = ref<OwnerHouse | null>(null)
 const quotes = ref<HomeownerQuote[]>([])
 const loadError = ref<string | null>(null)
+const quotesError = ref<string | null>(null)
 const loadingQuotes = ref(false)
 const justAccepted = ref(false)
 
@@ -28,19 +29,31 @@ const pending = computed(() => quotes.value.filter((q) => q.status === 'pending'
 const accepted = computed(() => quotes.value.find((q) => q.status === 'accepted') ?? null)
 const canAccept = computed(() => house.value?.status === 'open')
 
+let latestRequest = 0
+
 async function loadQuotes() {
+  const request = ++latestRequest
   loadingQuotes.value = true
   try {
-    quotes.value = await houseQuotes(props.id, sort.value)
+    const result = await houseQuotes(props.id, sort.value)
+    if (request !== latestRequest) return
+    quotes.value = result
+    quotesError.value = null
   } catch (e) {
-    loadError.value = e instanceof Error ? e.message : String(e)
+    if (request !== latestRequest) return
+    quotesError.value = e instanceof Error ? e.message : String(e)
   } finally {
-    loadingQuotes.value = false
+    if (request === latestRequest) loadingQuotes.value = false
   }
 }
 
 async function reload() {
-  house.value = await myHouse(props.id)
+  try {
+    house.value = await myHouse(props.id)
+  } catch (e) {
+    quotesError.value = e instanceof Error ? e.message : String(e)
+    return
+  }
   await loadQuotes()
 }
 
@@ -109,6 +122,11 @@ async function onChanged(before: HomeownerQuote) {
         You accepted {{ accepted.installer.name }}'s quote of {{ money(accepted.total_price) }}.
       </p>
 
+      <p v-if="quotesError" class="alert alert-error" role="alert">
+        Couldn't load the latest quotes: {{ quotesError }}
+        <button type="button" class="btn btn-ghost btn-sm" @click="reload">Try again</button>
+      </p>
+
       <div v-if="quotes.length || loadingQuotes" class="toolbar">
         <p class="muted">
           {{ quotes.length }} quote{{ quotes.length === 1 ? '' : 's' }}
@@ -119,7 +137,7 @@ async function onChanged(before: HomeownerQuote) {
         <QuoteSortPicker v-model="sort" />
       </div>
 
-      <div v-if="!quotes.length && !loadingQuotes" class="empty card">
+      <div v-if="!quotes.length && !loadingQuotes && !quotesError" class="empty card">
         <h2>No quotes yet</h2>
         <p class="muted">
           Installers in {{ US_STATES[house.state] ?? house.state }} can see your home now. You'll be
@@ -128,7 +146,7 @@ async function onChanged(before: HomeownerQuote) {
       </div>
 
       <QuoteCompareTable
-        v-else
+        v-else-if="quotes.length || loadingQuotes"
         v-model:sort="sort"
         :quotes="quotes"
         :can-accept="canAccept"

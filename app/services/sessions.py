@@ -17,6 +17,12 @@ class TokenPair:
     refresh: str
 
 
+def _text(value: bytes | str | None) -> str | None:
+    if value is None or isinstance(value, str):
+        return value
+    raise TypeError("Redis client must be created with decode_responses=True")
+
+
 def _new_token() -> str:
     return secrets.token_urlsafe(32)
 
@@ -39,16 +45,16 @@ def create(r: Redis, user_id: int) -> TokenPair:
 
 
 def read(r: Redis, access_token: str) -> int | None:
-    value = r.get(ACCESS + access_token)
+    value = _text(r.get(ACCESS + access_token))
     return json.loads(value)["user_id"] if value else None
 
 
 def rotate(r: Redis, refresh_token: str) -> tuple[int, TokenPair] | None:
-    value = r.getdel(REFRESH + refresh_token)
+    value = _text(r.getdel(REFRESH + refresh_token))
     if not value:
         return None
     user_id = json.loads(value)["user_id"]
-    old_access = r.hget(USER + str(user_id), "access")
+    old_access = _text(r.hget(USER + str(user_id), "access"))
     if old_access:
         r.delete(ACCESS + old_access)
     return user_id, _issue(r, user_id)
@@ -56,11 +62,13 @@ def rotate(r: Redis, refresh_token: str) -> tuple[int, TokenPair] | None:
 
 def revoke_user(r: Redis, user_id: int) -> None:
     tokens = r.hgetall(USER + str(user_id))
+    access = _text(tokens.get("access"))
+    refresh = _text(tokens.get("refresh"))
     keys = [USER + str(user_id)]
-    if tokens.get("access"):
-        keys.append(ACCESS + tokens["access"])
-    if tokens.get("refresh"):
-        keys.append(REFRESH + tokens["refresh"])
+    if access:
+        keys.append(ACCESS + access)
+    if refresh:
+        keys.append(REFRESH + refresh)
     r.delete(*keys)
 
 
@@ -68,7 +76,7 @@ def revoke_tokens(r: Redis, access_token: str | None, refresh_token: str | None)
     for prefix, token in ((ACCESS, access_token), (REFRESH, refresh_token)):
         if not token:
             continue
-        value = r.get(prefix + token)
+        value = _text(r.get(prefix + token))
         if value:
             revoke_user(r, json.loads(value)["user_id"])
             return

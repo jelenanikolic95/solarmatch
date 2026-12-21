@@ -87,8 +87,8 @@ def test_cannot_edit_or_withdraw_after_decision(
 ):
     winner = send(client, house["id"], installer)
     loser = send(client, house["id"], other_installer)
-    accept = client.post(f"/api/quotes/{winner['id']}/accept", headers=as_user(homeowner))
-    assert accept.status_code == 200
+    res = accept(client, winner["id"], homeowner, winner["updated_at"])
+    assert res.status_code == 200
 
     res = edit(client, winner["id"], installer, total_price="1")
     assert res.status_code == 409
@@ -122,8 +122,7 @@ def test_withdrawn_quote_cannot_be_edited_withdrawn_or_accepted(
 
     assert edit(client, quote["id"], installer).status_code == 409
     assert withdraw(client, quote["id"], installer).status_code == 409
-    accept = client.post(f"/api/quotes/{quote['id']}/accept", headers=as_user(homeowner))
-    assert accept.status_code == 409
+    assert accept(client, quote["id"], homeowner, quote["updated_at"]).status_code == 409
 
 
 def test_installer_can_quote_again_after_withdrawing(client, installer, house):
@@ -175,6 +174,23 @@ def test_other_errors_have_no_code(client, homeowner, installer, house):
     assert "code" not in res.json()
 
 
+@pytest.mark.parametrize(
+    "body",
+    [None, {}, {"expected_updated_at": None}],
+    ids=["no body", "empty body", "null version"],
+)
+def test_accept_requires_version(client, homeowner, installer, house, body):
+    quote = send(client, house["id"], installer)
+    assert edit(client, quote["id"], installer, total_price="30000").status_code == 200
+
+    res = client.post(f"/api/quotes/{quote['id']}/accept", json=body, headers=as_user(homeowner))
+    assert res.status_code == 422
+    fresh = compare(client, house["id"], homeowner)[0]
+    assert fresh["status"] == "pending"
+    detail = client.get(f"/api/houses/mine/{house['id']}", headers=as_user(homeowner)).json()
+    assert detail["status"] == "open"
+
+
 def test_accept_rejects_bad_timestamp(client, homeowner, installer, house):
     quote = send(client, house["id"], installer)
     res = accept(client, quote["id"], homeowner, "yesterday")
@@ -216,6 +232,7 @@ def test_change_racing_accept_has_one_outcome(engine, action):
         s.add(quote)
         s.commit()
         owner_id, inst_id, house_id, quote_id = owner.id, inst.id, house.id, quote.id
+        seen_version = quote.updated_at
 
     barrier = threading.Barrier(2)
     results: dict[str, str] = {}
@@ -230,7 +247,8 @@ def test_change_racing_accept_has_one_outcome(engine, action):
                 results[name] = "conflict"
 
     def accept(s):
-        quote_service.accept_quote(s, quote_id, s.get(User, owner_id))
+        owner = s.get(User, owner_id)
+        quote_service.accept_quote(s, quote_id, owner, expected_updated_at=seen_version)
 
     def change(s):
         installer = s.get(User, inst_id)
@@ -252,17 +270,16 @@ def test_change_racing_accept_has_one_outcome(engine, action):
 
         with Session(engine) as s:
             final = s.get(Quote, quote_id)
-            if action == "withdraw":
-                assert sorted(results.values()) == ["conflict", "ok"]
-                expected = "accepted" if results["accept"] == "ok" else "withdrawn"
-                assert final.status == expected
-            else:
-                assert results["accept"] == "ok"
+            assert final is not None
+            assert sorted(results.values()) == ["conflict", "ok"]
+            if results["accept"] == "ok":
                 assert final.status == "accepted"
-                if results["change"] == "ok":
-                    assert final.total_price == 1
-                else:
-                    assert final.total_price == 10000
+                assert final.total_price == 10000
+            elif action == "withdraw":
+                assert final.status == "withdrawn"
+            else:
+                assert final.status == "pending"
+                assert final.total_price == 1
     finally:
         with Session(engine) as s:
             s.execute(delete(House).where(House.id == house_id))

@@ -94,7 +94,7 @@ def list_house_quotes(
 
 
 def accept_quote(
-    db: Session, quote_id: int, owner: User, *, expected_updated_at: datetime | None = None
+    db: Session, quote_id: int, owner: User, *, expected_updated_at: datetime
 ) -> Quote:
     house_id = db.scalar(
         select(Quote.house_id)
@@ -120,7 +120,7 @@ def accept_quote(
     assert quote is not None
     if quote.status != QuoteStatus.PENDING:
         raise ConflictError(f"Only pending quotes can be accepted (this one is {quote.status})")
-    if expected_updated_at is not None and quote.updated_at != expected_updated_at:
+    if quote.updated_at != expected_updated_at:
         raise ConflictError(
             "The installer changed this quote after you opened it. "
             "Review the new values before accepting.",

@@ -68,3 +68,11 @@ def send_quote(client, house_id: int, installer: User, **overrides) -> dict:
     )
     assert res.status_code == 201, res.json()
     return res.json()
+
+
+def accept_quote(client, quote: dict, owner: User):
+    return client.post(
+        f"/api/quotes/{quote['id']}/accept",
+        json={"expected_updated_at": quote["updated_at"]},
+        headers=as_user(owner),
+    )

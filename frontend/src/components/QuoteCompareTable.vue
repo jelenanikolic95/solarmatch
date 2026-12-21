@@ -9,7 +9,7 @@ const sort = defineModel<QuoteSort>('sort', { required: true })
 const emit = defineEmits<{ accept: [quote: HomeownerQuote] }>()
 
 const best = computed(() => {
-  const list = props.quotes
+  const list = props.quotes.filter((q) => q.status === 'pending')
   if (list.length < 2) return { price: null, ppw: null, warranty: null }
   const min = (f: (q: HomeownerQuote) => number) => Math.min(...list.map(f))
   const max = (f: (q: HomeownerQuote) => number) => Math.max(...list.map(f))
@@ -70,7 +70,9 @@ const ariaSort = (value: QuoteSort) =>
           </td>
           <td data-label="Total price" class="num" :class="{ sorted: sort === 'total_price' }">
             <span class="big">{{ money(q.total_price) }}</span>
-            <span v-if="Number(q.total_price) === best.price" class="best">Lowest</span>
+            <span v-if="q.status === 'pending' && Number(q.total_price) === best.price" class="best"
+              >Lowest</span
+            >
           </td>
           <td
             data-label="Price per watt"
@@ -78,11 +80,17 @@ const ariaSort = (value: QuoteSort) =>
             :class="{ sorted: sort === 'price_per_watt' }"
           >
             <span class="ppw">${{ q.price_per_watt }}<small>/W</small></span>
-            <span v-if="Number(q.price_per_watt) === best.ppw" class="best">Lowest</span>
+            <span
+              v-if="q.status === 'pending' && Number(q.price_per_watt) === best.ppw"
+              class="best"
+              >Lowest</span
+            >
           </td>
           <td data-label="Warranty" class="num" :class="{ sorted: sort === 'warranty' }">
             <span class="strong">{{ q.warranty_years }} yrs</span>
-            <span v-if="q.warranty_years === best.warranty" class="best">Longest</span>
+            <span v-if="q.status === 'pending' && q.warranty_years === best.warranty" class="best"
+              >Longest</span
+            >
           </td>
           <td data-label="System">
             <span class="strong">{{ kw(q.system_size_kw) }}</span>

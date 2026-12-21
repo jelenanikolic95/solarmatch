@@ -28,6 +28,7 @@ def friendly_message(err: dict) -> str:
 
 
 def register_error_handlers(app: FastAPI) -> None:
+
     @app.exception_handler(ServiceError)
     async def service_error(_: Request, exc: ServiceError) -> JSONResponse:
         content = {"detail": exc.message}

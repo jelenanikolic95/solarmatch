@@ -1,4 +1,3 @@
-# Build the app
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -6,7 +5,6 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Serve it with nginx, which also forwards /api to the backend
 FROM nginx:1.29-alpine
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY nginx/security-headers.conf nginx/csp.conf /etc/nginx/snippets/

@@ -491,8 +491,11 @@ export interface components {
     }
     /** QuoteAccept */
     QuoteAccept: {
-      /** Expected Updated At */
-      expected_updated_at?: string | null
+      /**
+       * Expected Updated At
+       * Format: date-time
+       */
+      expected_updated_at: string
     }
     /** QuoteCreate */
     QuoteCreate: {
@@ -1081,9 +1084,9 @@ export interface operations {
       }
       cookie?: never
     }
-    requestBody?: {
+    requestBody: {
       content: {
-        'application/json': components['schemas']['QuoteAccept'] | null
+        'application/json': components['schemas']['QuoteAccept']
       }
     }
     responses: {

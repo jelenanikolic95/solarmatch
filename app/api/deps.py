@@ -41,6 +41,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def require_role(role: UserRole):
+
     def checker(user: CurrentUser) -> User:
         if user.role != role:
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"Only {role.value}s can do this")

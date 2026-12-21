@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from app.core.us_states import normalize_state
 from app.models import House, HouseStatus, RoofType
 
-ZIP_RE = re.compile(r"^\d{5}$")
+ZIP_RE = re.compile(r"^[0-9]{5}$")
 
 
 class HouseCreate(BaseModel):

@@ -3,6 +3,7 @@ import { onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import { houseForInstaller, myQuotes } from '@/api/endpoints'
+import HouseClosedDialog from '@/components/HouseClosedDialog.vue'
 import ProjectSummary from '@/components/ProjectSummary.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
 import QuoteForm from '@/components/QuoteForm.vue'
@@ -27,6 +28,18 @@ async function load() {
   const [h, q] = await Promise.all([houseForInstaller(props.id), myQuotes(props.id)])
   house.value = h
   quotes.value = q
+}
+
+const closedDialog = useTemplateRef('closedDialog')
+
+function showClosed() {
+  if (editing.value) cancelEdit()
+  if (house.value) house.value = { ...house.value, status: 'closed' }
+  closedDialog.value?.open()
+}
+
+function onClosedOk() {
+  router.push({ name: 'browse' })
 }
 
 onMounted(async () => {
@@ -76,12 +89,24 @@ async function onConflict(message: string) {
   lastQuoteId.value = null
   success.value = null
   listNotice.value = message
-  await reloadAfterConflict()
+  await reloadAfterConflict({ fromForm: true })
 }
 
-async function reloadAfterConflict() {
+async function reloadAfterConflict({ fromForm = false } = {}) {
   if (editing.value) cancelEdit()
-  await load()
+  const wasOpen = fromForm && house.value?.status === 'open'
+  try {
+    await load()
+    if (wasOpen && house.value?.status !== 'open') showClosed()
+  } catch (e) {
+    if (wasOpen && e instanceof ApiError && e.status === 404) {
+      showClosed()
+      return
+    }
+    const reason = e instanceof Error ? e.message : String(e)
+    listNotice.value =
+      `${listNotice.value ?? ''} Couldn't load the latest state (${reason}). Refresh the page to try again.`.trim()
+  }
 }
 
 function onWithdrawn(updated: Quote) {
@@ -123,8 +148,8 @@ function onWithdrawn(updated: Quote) {
           <p class="muted">The homeowner has accepted a quote, so it no longer takes new ones.</p>
         </div>
 
-        <div v-if="quotes.length" class="mine">
-          <h2>Your quotes on this project</h2>
+        <div v-if="quotes.length || listNotice" class="mine">
+          <h2 v-if="quotes.length">Your quotes on this project</h2>
           <p v-if="listNotice" class="alert alert-info" role="status">{{ listNotice }}</p>
           <QuoteCard
             v-for="q in quotes"
@@ -157,8 +182,10 @@ function onWithdrawn(updated: Quote) {
     <WithdrawQuoteDialog
       ref="withdrawDialog"
       @withdrawn="onWithdrawn"
-      @stale="reloadAfterConflict"
+      @stale="reloadAfterConflict()"
     />
+
+    <HouseClosedDialog ref="closedDialog" @ok="onClosedOk" />
   </main>
 </template>
 

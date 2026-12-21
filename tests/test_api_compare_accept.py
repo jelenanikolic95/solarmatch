@@ -1,4 +1,5 @@
 import threading
+from datetime import datetime
 
 import pytest
 from sqlalchemy import delete, select
@@ -8,6 +9,7 @@ from app.models import House, Quote, User, UserRole
 from app.services import quotes as quote_service
 from app.services.errors import ConflictError
 from tests.support import HOUSE, QUOTE, as_user, create_house, make_user
+from tests.support import accept_quote as accept
 from tests.support import send_quote as send
 
 
@@ -109,7 +111,7 @@ def test_accept_closes_project_and_declines_others(
     client, homeowner, installers, house_with_quotes
 ):
     house, q = house_with_quotes
-    res = client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(homeowner))
+    res = accept(client, q["a"], homeowner)
     assert res.status_code == 200
     assert res.json()["status"] == "accepted"
 
@@ -126,7 +128,7 @@ def test_accept_declines_same_installers_alternatives(client, homeowner, install
     house = create_house(client, homeowner)
     first = send(client, house["id"], installers[0])
     alternative = send(client, house["id"], installers[0], system_size_kw="9", total_price="24300")
-    client.post(f"/api/quotes/{first['id']}/accept", headers=as_user(homeowner))
+    accept(client, first, homeowner)
     assert statuses(client, homeowner, house["id"])[alternative["id"]] == "declined"
 
 
@@ -134,15 +136,15 @@ def test_accept_leaves_withdrawn_alone(client, db, homeowner, house_with_quotes)
     house, q = house_with_quotes
     db.get(Quote, q["b"]["id"]).status = "withdrawn"
     db.flush()
-    client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(homeowner))
+    accept(client, q["a"], homeowner)
     db.expire_all()
     assert db.get(Quote, q["b"]["id"]).status == "withdrawn"
 
 
 def test_cannot_accept_second_quote(client, homeowner, house_with_quotes):
     house, q = house_with_quotes
-    client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(homeowner))
-    res = client.post(f"/api/quotes/{q['b']['id']}/accept", headers=as_user(homeowner))
+    accept(client, q["a"], homeowner)
+    res = accept(client, q["b"], homeowner)
     assert res.status_code == 409
     assert "already closed" in res.json()["detail"]
 
@@ -151,7 +153,7 @@ def test_cannot_accept_withdrawn_quote(client, db, homeowner, house_with_quotes)
     house, q = house_with_quotes
     db.get(Quote, q["a"]["id"]).status = "withdrawn"
     db.flush()
-    res = client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(homeowner))
+    res = accept(client, q["a"], homeowner)
     assert res.status_code == 409
     assert res.json()["detail"] == "Only pending quotes can be accepted (this one is withdrawn)"
 
@@ -160,7 +162,7 @@ def test_closed_project_takes_no_new_quotes_after_accept(
     client, homeowner, installers, house_with_quotes
 ):
     house, q = house_with_quotes
-    client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(homeowner))
+    accept(client, q["a"], homeowner)
     res = client.post(
         f"/api/houses/{house['id']}/quotes", json=QUOTE, headers=as_user(installers[1])
     )
@@ -169,7 +171,7 @@ def test_closed_project_takes_no_new_quotes_after_accept(
 
 def test_accepted_installer_now_sees_address(client, homeowner, installers, house_with_quotes):
     house, q = house_with_quotes
-    client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(homeowner))
+    accept(client, q["a"], homeowner)
     winner = client.get(f"/api/houses/{house['id']}", headers=as_user(installers[0])).json()
     loser = client.get(f"/api/houses/{house['id']}", headers=as_user(installers[1])).json()
     assert winner["street_address"] == HOUSE["street_address"]
@@ -179,20 +181,13 @@ def test_accepted_installer_now_sees_address(client, homeowner, installers, hous
 def test_only_owner_can_accept(client, db, installers, house_with_quotes):
     _, q = house_with_quotes
     stranger = make_user(db, "stranger@example.com", UserRole.HOMEOWNER)
-    assert (
-        client.post(f"/api/quotes/{q['a']['id']}/accept", headers=as_user(stranger)).status_code
-        == 404
-    )
-    assert (
-        client.post(
-            f"/api/quotes/{q['a']['id']}/accept", headers=as_user(installers[0])
-        ).status_code
-        == 403
-    )
+    assert accept(client, q["a"], stranger).status_code == 404
+    assert accept(client, q["a"], installers[0]).status_code == 403
 
 
 def test_accept_missing_quote(client, homeowner):
-    assert client.post("/api/quotes/999999/accept", headers=as_user(homeowner)).status_code == 404
+    missing = {"id": 999999, "updated_at": "2026-12-01T10:00:00Z"}
+    assert accept(client, missing, homeowner).status_code == 404
 
 
 def test_concurrent_accepts_produce_one_winner(engine):
@@ -230,23 +225,24 @@ def test_concurrent_accepts_produce_one_winner(engine):
         ]
         s.add_all(quotes)
         s.commit()
-        owner_id, house_id, quote_ids = owner.id, house.id, [q.id for q in quotes]
+        owner_id, house_id = owner.id, house.id
+        seen = [(q.id, q.updated_at) for q in quotes]
 
-    barrier = threading.Barrier(len(quote_ids))
+    barrier = threading.Barrier(len(seen))
     results: list[str] = []
 
-    def worker(quote_id: int):
+    def worker(quote_id: int, version: datetime):
         with Session(engine) as s:
             owner = s.get(User, owner_id)
             barrier.wait()
             try:
-                quote_service.accept_quote(s, quote_id, owner)
+                quote_service.accept_quote(s, quote_id, owner, expected_updated_at=version)
                 results.append("ok")
             except ConflictError:
                 results.append("conflict")
 
     try:
-        threads = [threading.Thread(target=worker, args=(qid,)) for qid in quote_ids]
+        threads = [threading.Thread(target=worker, args=pair) for pair in seen]
         for t in threads:
             t.start()
         for t in threads:

@@ -40,7 +40,10 @@ class RegisterIn(BaseModel):
         if not v:
             raise ValueError("This field is required")
         if len(v.encode()) > PASSWORD_MAX_BYTES:
-            raise ValueError(f"Password must be at most {PASSWORD_MAX_BYTES} characters")
+            raise ValueError(
+                f"Password must be at most {PASSWORD_MAX_BYTES} characters"
+                " (letters like é or Ü count as 2, emoji as 4)"
+            )
         problems = password_problems(v)
         if problems:
             raise ValueError("Password needs " + ", ".join(problems))

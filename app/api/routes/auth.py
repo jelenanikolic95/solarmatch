@@ -1,3 +1,5 @@
+from typing import Literal, TypedDict
+
 from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import JSONResponse
 
@@ -19,8 +21,18 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+class CookieFlags(TypedDict):
+    httponly: bool
+    secure: bool
+    samesite: Literal["lax", "strict", "none"]
+
+
+def cookie_flags() -> CookieFlags:
+    return {"httponly": True, "secure": settings.cookie_secure, "samesite": "lax"}
+
+
 def set_session_cookies(response: Response, pair: sessions.TokenPair) -> None:
-    common = {"httponly": True, "secure": settings.cookie_secure, "samesite": "lax"}
+    common = cookie_flags()
     response.set_cookie(
         settings.access_cookie_name,
         pair.access,
@@ -38,7 +50,7 @@ def set_session_cookies(response: Response, pair: sessions.TokenPair) -> None:
 
 
 def clear_session_cookies(response: Response) -> None:
-    common = {"httponly": True, "secure": settings.cookie_secure, "samesite": "lax"}
+    common = cookie_flags()
     response.delete_cookie(settings.access_cookie_name, path=settings.api_prefix, **common)
     response.delete_cookie(settings.refresh_cookie_name, path=REFRESH_PATH, **common)
 

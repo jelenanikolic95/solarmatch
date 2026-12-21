@@ -1,3 +1,6 @@
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from fastapi.testclient import TestClient
 from redis import Redis
@@ -21,6 +24,9 @@ def post_with_cookies(path, **cookies):
 
 def field_errors(res) -> dict[str, str]:
     return {e["field"]: e["message"] for e in res.json()["errors"]}
+
+
+TOO_LONG = "Password must be at most 72 characters (letters like é or Ü count as 2, emoji as 4)"
 
 
 def test_register_logs_in(client, db):
@@ -78,7 +84,8 @@ def test_register_duplicate_email(client):
             "short",
             "Password needs at least 7 characters, an uppercase letter, a symbol, e.g. ! ? # @",
         ),
-        ("A!" + "x" * 71, "Password must be at most 72 characters"),
+        ("A!" + "x" * 71, TOO_LONG),
+        ("A!" + "Ü" * 36, TOO_LONG),
     ],
 )
 def test_register_password_rules(client, password, message):
@@ -215,9 +222,15 @@ def test_refresh_without_session_clears_cookies(client):
 
 def test_refresh_token_works_only_once_even_at_the_same_time(account, redis):
     pair = sessions.create(redis, account["id"])
-    first = sessions.rotate(redis, pair.refresh)
-    second = sessions.rotate(redis, pair.refresh)
-    assert first is not None and second is None
+    start = threading.Barrier(10)
+
+    def use_token(_):
+        start.wait()
+        return sessions.rotate(redis, pair.refresh)
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        results = list(pool.map(use_token, range(10)))
+    assert sum(r is not None for r in results) == 1
 
 
 def test_logout(client, account, redis):

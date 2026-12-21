@@ -17,15 +17,19 @@ const houses = ref<PublicHouse[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
+let latestRequest = 0
+
 async function load() {
+  const request = ++latestRequest
   loading.value = true
   error.value = null
   try {
-    houses.value = await openHouses(state.value || undefined)
+    const result = await openHouses(state.value || undefined)
+    if (request === latestRequest) houses.value = result
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    if (request === latestRequest) error.value = e instanceof Error ? e.message : String(e)
   } finally {
-    loading.value = false
+    if (request === latestRequest) loading.value = false
   }
 }
 

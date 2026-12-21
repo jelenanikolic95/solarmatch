@@ -34,6 +34,7 @@ def test_create_house(client, homeowner):
     "field, value, message",
     [
         ("zip_code", "1234", "ZIP code must be exactly 5 digits"),
+        ("zip_code", "١٢٣٤٥", "ZIP code must be exactly 5 digits"),
         ("state", "XX", "State must be a valid two-letter US state code, e.g. CA"),
         ("avg_monthly_bill", "-10", "Input should be greater than 0"),
         ("avg_monthly_bill", "10.123", "Decimal input should have no more than 2 decimal places"),
@@ -197,6 +198,19 @@ def test_installer_sees_only_own_quotes(client, homeowner, installer, other_inst
     client.post(url, json=QUOTE, headers=as_user(other_installer))
     mine = client.get("/api/quotes/mine", headers=as_user(installer)).json()
     assert len(mine) == 1
+
+
+def test_my_quotes_filter_by_house(client, homeowner, installer):
+    first = create_house(client, homeowner)
+    second = create_house(client, homeowner)
+    for house in (first, second):
+        res = client.post(
+            f"/api/houses/{house['id']}/quotes", json=QUOTE, headers=as_user(installer)
+        )
+        assert res.status_code == 201
+    res = client.get(f"/api/quotes/mine?house_id={second['id']}", headers=as_user(installer))
+    assert res.status_code == 200
+    assert [q["house"]["id"] for q in res.json()] == [second["id"]]
 
 
 def test_money_is_exact(db, homeowner, installer):

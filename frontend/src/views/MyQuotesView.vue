@@ -27,17 +27,17 @@ function onWithdrawn(updated: InstallerQuote) {
 }
 
 async function reload() {
-  quotes.value = await myQuotes()
+  try {
+    quotes.value = await myQuotes()
+    error.value = null
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  }
 }
 
 onMounted(async () => {
-  try {
-    await reload()
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-  } finally {
-    loading.value = false
-  }
+  await reload()
+  loading.value = false
 })
 </script>
 

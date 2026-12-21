@@ -1,6 +1,4 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Body
+from fastapi import APIRouter
 
 from app.api.deps import DbSession, Homeowner, Installer
 from app.models import Quote
@@ -30,7 +28,8 @@ def accept_quote(
     quote_id: int,
     db: DbSession,
     owner: Homeowner,
-    data: Annotated[QuoteAccept | None, Body()] = None,
+    data: QuoteAccept,
 ) -> Quote:
-    expected = data.expected_updated_at if data else None
-    return quote_service.accept_quote(db, quote_id, owner, expected_updated_at=expected)
+    return quote_service.accept_quote(
+        db, quote_id, owner, expected_updated_at=data.expected_updated_at
+    )

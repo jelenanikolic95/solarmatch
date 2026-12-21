@@ -26,7 +26,7 @@ class QuoteCreate(BaseModel):
 
 
 class QuoteAccept(BaseModel):
-    expected_updated_at: datetime | None = None
+    expected_updated_at: datetime
 
 
 class QuoteOut(BaseModel):
