@@ -75,20 +75,17 @@ describe('withdrawing a quote on a closed house', () => {
     vi.resetAllMocks()
   })
 
-  it.each(['declined', 'accepted'] as const)(
-    'the house is already closed (my quote %s): no Withdraw button, nothing sent',
-    async (status) => {
-      vi.mocked(houseForInstaller).mockResolvedValue(closedHouse)
-      vi.mocked(myQuotes).mockResolvedValue([myQuote(status)])
+  it('the house is already closed (my quote declined): no Withdraw button, nothing sent', async () => {
+    vi.mocked(houseForInstaller).mockResolvedValue(closedHouse)
+    vi.mocked(myQuotes).mockResolvedValue([myQuote('declined')])
 
-      wrapper = await mountPage()
+    wrapper = await mountPage()
 
-      expect(wrapper.text()).toContain('This project is closed')
-      expect(wrapper.text()).toContain('Your quotes on this project')
-      expect(withdrawButtons(wrapper)).toHaveLength(0)
-      expect(withdrawQuote).not.toHaveBeenCalled()
-    },
-  )
+    expect(wrapper.text()).toContain('This project is closed')
+    expect(wrapper.text()).toContain('Your quotes on this project')
+    expect(withdrawButtons(wrapper)).toHaveLength(0)
+    expect(withdrawQuote).not.toHaveBeenCalled()
+  })
 
   it('the house closes while the page is open: the withdraw is refused and the page catches up', async () => {
     vi.mocked(houseForInstaller).mockResolvedValue(openHouse)

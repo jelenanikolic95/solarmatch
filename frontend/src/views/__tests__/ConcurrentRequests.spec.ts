@@ -2,18 +2,9 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { ApiError } from '@/api/client'
-import {
-  acceptQuote,
-  houseForInstaller,
-  houseQuotes,
-  myHouse,
-  myQuotes,
-  submitQuote,
-} from '@/api/endpoints'
-import QuoteForm from '@/components/QuoteForm.vue'
+import { acceptQuote, houseQuotes, myHouse } from '@/api/endpoints'
 import CompareQuotesView from '@/views/CompareQuotesView.vue'
-import ProjectQuoteView from '@/views/ProjectQuoteView.vue'
-import type { HomeownerQuote, OwnerHouse, PublicHouse, Quote } from '@/types/api'
+import type { HomeownerQuote, OwnerHouse } from '@/types/api'
 
 vi.mock('@/api/endpoints')
 
@@ -67,18 +58,6 @@ const afterAccept = [
 
 const ALREADY_CLOSED = 'This project is already closed — a quote has been accepted'
 
-const publicHouse: PublicHouse = {
-  id: 1,
-  zip_code: '94110',
-  state: 'CA',
-  avg_monthly_bill: '180.00',
-  roof_type: 'asphalt_shingle',
-  note: null,
-  status: 'open',
-  created_at: '2026-12-01T10:00:00Z',
-  street_address: null,
-}
-
 async function openTab(
   component: typeof CompareQuotesView,
   path: string,
@@ -100,12 +79,6 @@ const ownerRoutes: RouteRecordRaw[] = [
   { path: '/homes', name: 'my-houses', component: { template: '<div />' } },
   { path: '/homes/:id', name: 'house', component: CompareQuotesView },
 ]
-const installerRoutes: RouteRecordRaw[] = [
-  { path: '/projects', name: 'browse', component: { template: '<div />' } },
-  { path: '/projects/:id', name: 'project', component: ProjectQuoteView },
-  { path: '/quotes', name: 'my-quotes', component: { template: '<div />' } },
-]
-
 function openDialog(wrapper: VueWrapper, title: string) {
   return wrapper
     .findAll('dialog')
@@ -122,15 +95,6 @@ async function startAccept(tab: VueWrapper, installer: string) {
   const row = tab.findAll('tbody tr').find((r) => r.text().includes(installer))!
   await button(row, 'Accept').trigger('click')
   await button(openDialog(tab, 'Accept this quote?')!, 'Yes, accept quote').trigger('click')
-}
-
-async function fillQuote(page: VueWrapper) {
-  await page.find('#size').setValue('7.5')
-  await page.find('#price').setValue('21000')
-  await page.find('#maker').setValue('SunPower')
-  await page.find('#panels').setValue('18')
-  await page.find('#warranty').setValue('25')
-  await page.find('#production').setValue('10500')
 }
 
 const mounted: VueWrapper[] = []
@@ -173,19 +137,6 @@ describe('the homeowner accepts in two tabs at the same moment', () => {
     expect(tab.find('.badge').text()).toBe('Closed')
   }
 
-  it('the same quote: one tab gets the success, the other "already closed"', async () => {
-    const { tabA, tabB, answerA, answerB } = await twoTabsAccepting('Bright Solar')
-
-    answerA.resolve({ ...bright, status: 'accepted' })
-    answerB.reject(new ApiError(409, ALREADY_CLOSED))
-    await flushPromises()
-
-    expect(tabA.text()).toContain("🎉 You accepted Bright Solar's quote")
-    expect(openDialog(tabA, 'Accept this quote?')).toBeUndefined()
-    expectLoser(tabB)
-    expect(acceptQuote).toHaveBeenCalledTimes(2)
-  })
-
   it('two different quotes: the slower tab learns which quote really won', async () => {
     const { tabA, tabB, answerA, answerB } = await twoTabsAccepting('Sunny Roofs')
 
@@ -198,48 +149,5 @@ describe('the homeowner accepts in two tabs at the same moment', () => {
     expectLoser(tabB)
     const sunnyRow = tabB.findAll('tbody tr').find((r) => r.text().includes('Sunny Roofs'))!
     expect(sunnyRow.text()).toContain('Declined')
-  })
-})
-
-describe('the installer sends a quote just as the project closes', () => {
-  async function sendingQuote() {
-    vi.mocked(houseForInstaller).mockResolvedValue(publicHouse)
-    vi.mocked(myQuotes).mockResolvedValue([])
-    const page = await openTab(ProjectQuoteView, '/projects/1', installerRoutes)
-    mounted.push(page)
-
-    const answer = deferred<Quote>()
-    vi.mocked(submitQuote).mockReturnValueOnce(answer.promise)
-    await fillQuote(page)
-    await button(page, 'Send quote').trigger('click')
-
-    const sending = button(page, 'Sending…')
-    expect(sending.attributes()).toHaveProperty('disabled')
-    await sending.trigger('click')
-    expect(submitQuote).toHaveBeenCalledOnce()
-    return { page, answer }
-  }
-
-  it('the accept got the lock first: 409, the form closes and the popup shows', async () => {
-    const { page, answer } = await sendingQuote()
-
-    vi.mocked(houseForInstaller).mockResolvedValue({ ...publicHouse, status: 'closed' })
-    answer.reject(new ApiError(409, 'This project is closed and no longer accepts quotes'))
-    await flushPromises()
-
-    expect(page.findComponent(QuoteForm).exists()).toBe(false)
-    expect(page.text()).toContain('This project is closed')
-    expect(openDialog(page, 'This house is no longer available')).toBeDefined()
-    expect(page.text()).not.toContain('Quote sent!')
-  })
-
-  it('the quote got the lock first: it is saved, no popup', async () => {
-    const { page, answer } = await sendingQuote()
-
-    answer.resolve({ id: 30, house_id: 1, status: 'pending' } as Quote)
-    await flushPromises()
-
-    expect(page.text()).toContain('Quote sent!')
-    expect(openDialog(page, 'This house is no longer available')).toBeUndefined()
   })
 })

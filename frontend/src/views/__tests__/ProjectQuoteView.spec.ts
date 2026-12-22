@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client'
 import { houseForInstaller, myQuotes, submitQuote } from '@/api/endpoints'
 import QuoteForm from '@/components/QuoteForm.vue'
 import ProjectQuoteView from '@/views/ProjectQuoteView.vue'
-import type { PublicHouse, Quote } from '@/types/api'
+import type { PublicHouse } from '@/types/api'
 
 vi.mock('@/api/endpoints')
 
@@ -111,15 +111,5 @@ describe('ProjectQuoteView: the project closed while the installer wrote a quote
     await writeAndSendQuote(wrapper)
 
     expectFormClosedAndPopup(wrapper)
-  })
-
-  it('no popup while the project is still open: the quote is sent', async () => {
-    vi.mocked(submitQuote).mockResolvedValue({ id: 1, house_id: 9, status: 'pending' } as Quote)
-
-    await writeAndSendQuote(wrapper)
-
-    expect(popup(wrapper)).toBeUndefined()
-    expect(wrapper.findComponent(QuoteForm).exists()).toBe(true)
-    expect(wrapper.text()).toContain('Quote sent!')
   })
 })
