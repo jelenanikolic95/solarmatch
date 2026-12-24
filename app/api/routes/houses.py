@@ -6,7 +6,7 @@ from pydantic import AfterValidator
 from app.api.deps import DbSession, Homeowner, Installer
 from app.core.us_states import normalize_state
 from app.models import Quote, QuoteSort
-from app.schemas.house import HouseCreate, HouseOwnerOut, HousePublicOut
+from app.schemas.house import HouseCreate, HouseOwnerOut, HousePublicOut, HousePublicPage
 from app.schemas.quote import HomeownerQuoteOut, QuoteCreate, QuoteOut
 from app.services import houses as house_service
 from app.services import quotes as quote_service
@@ -37,15 +37,17 @@ def house_quotes(
     return quote_service.list_house_quotes(db, house_id, owner, sort)
 
 
-@router.get("/open", response_model=list[HousePublicOut])
+@router.get("/open", response_model=HousePublicPage)
 def open_houses(
     db: DbSession,
     installer: Installer,
     state: Annotated[
         str | None, Query(), AfterValidator(lambda v: v and normalize_state(v))
     ] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 6,
 ):
-    return house_service.list_open_houses(db, state)
+    return house_service.list_open_houses(db, state, page, page_size)
 
 
 @router.get("/{house_id}", response_model=HousePublicOut)

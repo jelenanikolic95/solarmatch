@@ -6,6 +6,7 @@ import type {
   LoginIn,
   OwnerHouse,
   PublicHouse,
+  PublicHousePage,
   Quote,
   QuoteFormData,
   QuoteSort,
@@ -28,8 +29,11 @@ export const acceptQuote = (quoteId: number, expectedUpdatedAt: string) =>
     expected_updated_at: expectedUpdatedAt,
   })
 
-export const openHouses = (state?: string) =>
-  api.get<PublicHouse[]>(`/houses/open${state ? `?state=${encodeURIComponent(state)}` : ''}`)
+export const openHouses = (state: string | undefined, page: number, pageSize: number) => {
+  const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) })
+  if (state) params.set('state', state)
+  return api.get<PublicHousePage>(`/houses/open?${params}`)
+}
 export const houseForInstaller = (id: number) => api.get<PublicHouse>(`/houses/${id}`)
 export const submitQuote = (houseId: number, data: QuoteFormData) =>
   api.post<Quote>(`/houses/${houseId}/quotes`, data)

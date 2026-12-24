@@ -2,7 +2,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import House, HouseStatus, Quote, QuoteStatus, User
-from app.schemas.house import HouseCreate, HouseOwnerOut, HousePublicOut
+from app.schemas.house import HouseCreate, HouseOwnerOut, HousePublicOut, HousePublicPage
 from app.services.errors import NotFoundError
 
 
@@ -52,12 +52,23 @@ def list_owner_houses(db: Session, owner: User) -> list[HouseOwnerOut]:
     ]
 
 
-def list_open_houses(db: Session, state: str | None = None) -> list[HousePublicOut]:
+def list_open_houses(db: Session, state: str | None, page: int, page_size: int) -> HousePublicPage:
     query = select(House).where(House.status == HouseStatus.OPEN)
     if state:
         query = query.where(House.state == state)
-    houses = db.scalars(query.order_by(House.created_at.desc(), House.id.desc())).all()
-    return [HousePublicOut.from_house(h) for h in houses]
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+
+    houses = db.scalars(
+        query.order_by(House.created_at.desc(), House.id.desc())
+        .limit(page_size)
+        .offset((page - 1) * page_size)
+    ).all()
+    return HousePublicPage(
+        items=[HousePublicOut.from_house(h) for h in houses],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
 
 
 def get_house_for_installer(db: Session, house_id: int, installer: User) -> HousePublicOut:

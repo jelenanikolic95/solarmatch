@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { openHouses } from '@/api/endpoints'
 import AddressLocked from '@/components/AddressLocked.vue'
@@ -12,10 +12,15 @@ import type { PublicHouse } from '@/types/api'
 const route = useRoute()
 const router = useRouter()
 
+const PAGE_SIZE = 6
+
 const state = ref(typeof route.query.state === 'string' ? route.query.state : '')
+const page = ref(Math.max(1, Number(route.query.page) || 1))
 const houses = ref<PublicHouse[]>([])
+const total = ref(0)
 const loading = ref(true)
 const error = ref<string | null>(null)
+const pageCount = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 
 let latestRequest = 0
 
@@ -24,8 +29,13 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    const result = await openHouses(state.value || undefined)
-    if (request === latestRequest) houses.value = result
+    const result = await openHouses(state.value || undefined, page.value, PAGE_SIZE)
+    if (request !== latestRequest) return
+    houses.value = result.items
+    total.value = result.total
+    if (result.items.length === 0 && result.total > 0 && page.value > 1) {
+      page.value = pageCount.value
+    }
   } catch (e) {
     if (request === latestRequest) error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -33,14 +43,25 @@ async function load() {
   }
 }
 
+watch(state, () => {
+  page.value = 1
+})
+
 watch(
-  state,
-  (value) => {
-    router.replace({ query: value ? { state: value } : {} })
+  [state, page],
+  ([s, p]) => {
+    router.replace({
+      query: { ...(s ? { state: s } : {}), ...(p > 1 ? { page: String(p) } : {}) },
+    })
     load()
   },
   { immediate: true },
 )
+
+function goTo(p: number) {
+  page.value = p
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 </script>
 
 <template>
@@ -85,7 +106,7 @@ watch(
 
     <template v-else>
       <p class="muted count" aria-live="polite">
-        {{ houses.length }} open project{{ houses.length === 1 ? '' : 's' }}
+        {{ total }} open project{{ total === 1 ? '' : 's' }}
         <template v-if="state"> in {{ US_STATES[state] ?? state }}</template>
       </p>
       <div class="grid">
@@ -120,6 +141,26 @@ watch(
           </div>
         </article>
       </div>
+
+      <nav v-if="pageCount > 1" class="pagination" aria-label="Pages">
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          :disabled="page <= 1 || loading"
+          @click="goTo(page - 1)"
+        >
+          ← Previous
+        </button>
+        <span class="muted">Page {{ page }} of {{ pageCount }}</span>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          :disabled="page >= pageCount || loading"
+          @click="goTo(page + 1)"
+        >
+          Next →
+        </button>
+      </nav>
     </template>
   </main>
 </template>
@@ -185,5 +226,14 @@ h2 {
 .when {
   color: var(--ink-faint);
   font-size: 0.82rem;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2rem;
+  font-size: 0.92rem;
 }
 </style>

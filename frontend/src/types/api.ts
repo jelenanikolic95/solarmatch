@@ -13,6 +13,12 @@ export type LoginIn = Schemas['LoginIn']
 
 export type OwnerHouse = Schemas['HouseOwnerOut']
 export type PublicHouse = Schemas['HousePublicOut']
+export interface PublicHousePage {
+  items: PublicHouse[]
+  total: number
+  page: number
+  page_size: number
+}
 export type HouseSummary = Schemas['HouseSummary']
 
 export type Quote = Schemas['QuoteOut']

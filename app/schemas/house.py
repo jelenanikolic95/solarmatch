@@ -85,6 +85,13 @@ class HousePublicOut(BaseModel):
         )
 
 
+class HousePublicPage(BaseModel):
+    items: list[HousePublicOut]
+    total: int
+    page: int
+    page_size: int
+
+
 class HouseSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
