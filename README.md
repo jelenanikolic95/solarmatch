@@ -123,6 +123,7 @@ npm run type-check       # TypeScript
   - the homeowner accepts two different quotes in two tabs: the slower tab learns which one really won;
   - an installer sends a quote to a house that just closed: 409, the form closes and a popup shows, also when the house is no longer visible (404);
   - withdraw on a closed house: no Withdraw button, and if the house closes while the page is open, the withdraw is refused and the page catches up.
+  - added pagination
 
 ## Future ideas
 
@@ -139,7 +140,6 @@ npm run type-check       # TypeScript
 
 - Email confirmation not just only notifications.
 - DB should save all changes, so a user can see history, like for price changing.
-- Adding pagination 
 - Now is one session per user, in future adding more session in more uredjaja
 
 ## Time and ai
